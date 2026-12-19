@@ -1,0 +1,1846 @@
+/* Circuit Simulation Sandbox — Precision Electronic Design & Oscilloscope Workbench */
+
+main.circuit-wide {
+  max-width: none;
+  width: 100%;
+  padding: 3.35rem clamp(2.55rem, 3.7vw, 3.15rem) 0.9rem;
+}
+
+.lab-heading.cs-compact-heading {
+  padding: 0.25rem 0 0.65rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 1rem;
+  margin-bottom: 0.65rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.lab-heading.cs-compact-heading h1 {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  margin: 0;
+  font-weight: 500;
+  letter-spacing: -0.022em;
+}
+
+.lab-heading.cs-compact-heading .lede {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+/* Matte-Clay Tactile Tokens for Circuit Sandbox (Light & Dark) */
+.cs-shell {
+  display: grid;
+  gap: 0.65rem;
+  font-variant-numeric: tabular-nums lining-nums;
+  --panel: #e6e6e8;
+  --raised: #dedee2;
+  --well-bg: #dcdce0;
+  --plot-bg: #E6E6E8;
+  --plot-grid: rgba(17, 17, 19, 0.08);
+  --neu-edge: rgba(255, 255, 255, 0.68);
+  --neu-out-sm: -3px -3px 7px rgba(255, 255, 255, 0.84), 3px 3px 8px rgba(174, 174, 178, 0.44);
+  --neu-out: -7px -7px 15px rgba(255, 255, 255, 0.88), 7px 7px 16px rgba(174, 174, 178, 0.5);
+  --neu-out-lg: -10px -10px 22px rgba(255, 255, 255, 0.88), 10px 10px 24px rgba(154, 154, 160, 0.48);
+  --neu-in-sm: inset -2px -2px 5px rgba(255, 255, 255, 0.84), inset 2px 2px 6px rgba(174, 174, 178, 0.46);
+  --neu-in: inset -4px -4px 9px rgba(255, 255, 255, 0.85), inset 4px 4px 10px rgba(174, 174, 178, 0.48);
+}
+
+:root[data-theme="dark"] .cs-shell {
+  --panel: #222328;
+  --raised: #1c1d22;
+  --well-bg: #18191d;
+  --plot-bg: #18191d;
+  --plot-grid: rgba(255, 255, 255, 0.08);
+  --neu-edge: rgba(255, 255, 255, 0.08);
+  --neu-out-sm: -3px -3px 7px rgba(46, 48, 56, 0.62), 3px 3px 8px rgba(8, 8, 10, 0.72);
+  --neu-out: -7px -7px 15px rgba(48, 50, 58, 0.72), 7px 7px 16px rgba(8, 8, 10, 0.8);
+  --neu-out-lg: -10px -10px 22px rgba(48, 50, 58, 0.76), 10px 10px 24px rgba(5, 5, 7, 0.86);
+  --neu-in-sm: inset -2px -2px 5px rgba(44, 46, 54, 0.62), inset 2px 2px 6px rgba(8, 8, 10, 0.74);
+  --neu-in: inset -4px -4px 9px rgba(46, 48, 56, 0.66), inset 4px 4px 10px rgba(8, 8, 10, 0.78);
+}
+
+/* Precision Instrument Toolbar */
+.cs-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem 0.85rem;
+  padding: 0.6rem 0.95rem;
+  background: var(--panel);
+  border: 1px solid var(--neu-edge);
+  border-radius: 20px;
+  box-shadow: var(--neu-out);
+}
+
+.cs-topbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.42rem;
+}
+
+.cs-topbar .cs-heading {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin: 0 0.25rem 0 0;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.cs-circuit-name {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--muted);
+  padding-left: 0.55rem;
+  margin-right: 0.25rem;
+  border-left: 1px solid var(--border);
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cs-hidden-input {
+  display: none;
+}
+
+.cs-io-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--neu-edge);
+  background: var(--panel);
+  box-shadow: var(--neu-out-sm);
+  font-size: 0.8rem;
+  color: var(--ink);
+}
+
+.cs-io-notice.error {
+  border-color: var(--error);
+  color: var(--error);
+  background: var(--well-bg);
+}
+
+.cs-io-notice.info {
+  border-color: var(--action);
+}
+
+.cs-btn,
+.cs-btn-sm {
+  font-family: var(--font-sans);
+  color: var(--ink-secondary);
+  background: var(--panel);
+  border: 1px solid var(--neu-edge);
+  border-radius: 9999px;
+  box-shadow: var(--neu-out-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 140ms var(--ease), box-shadow 140ms var(--ease), color 140ms var(--ease);
+}
+
+.cs-btn:hover:not(:disabled),
+.cs-btn-sm:hover:not(:disabled) {
+  background: var(--hover-tint);
+  color: var(--ink);
+}
+
+.cs-btn:disabled,
+.cs-btn-sm:disabled {
+  opacity: 0.44;
+  cursor: not-allowed;
+}
+
+.cs-btn {
+  font-size: 0.81rem;
+  font-weight: 500;
+  padding: 0.42rem 0.82rem;
+}
+
+.cs-btn-sm {
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 0.28rem 0.62rem;
+}
+
+.cs-btn.primary,
+.cs-btn-sm.primary {
+  background: var(--action);
+  color: var(--on-action);
+  border-color: var(--neu-edge);
+  border-radius: 9999px;
+  box-shadow: var(--neu-action);
+  font-weight: 500;
+}
+
+.cs-btn-sm.active,
+.cs-palette-item.active {
+  background: var(--action);
+  color: var(--on-action);
+  border-color: transparent;
+  box-shadow: var(--neu-action);
+  font-weight: 500;
+}
+
+.cs-btn.primary:hover:not(:disabled),
+.cs-btn-sm.primary:hover:not(:disabled) {
+  background: var(--action-hover);
+  color: var(--on-action);
+}
+
+.cs-btn.danger,
+.cs-btn-sm.danger {
+  color: var(--error);
+}
+
+.cs-btn.danger:hover:not(:disabled),
+.cs-btn-sm.danger:hover:not(:disabled) {
+  border-color: var(--error);
+  color: var(--error);
+}
+
+.cs-seg-group {
+  display: inline-flex;
+  border: 1px solid var(--neu-edge);
+  border-radius: 9999px;
+  padding: 3px;
+  gap: 2px;
+  background: var(--well-bg);
+  box-shadow: var(--neu-in-sm);
+}
+
+.cs-seg-group .cs-btn-sm {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  border-radius: 9999px;
+  padding: 0.28rem 0.64rem;
+}
+
+.cs-seg-group .cs-btn-sm.active {
+  background: var(--action);
+  color: var(--on-action);
+  box-shadow: var(--neu-out-sm);
+}
+
+.cs-inline-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.cs-inline-field select {
+  font-family: var(--font-sans);
+  font-size: 0.81rem;
+  color: var(--ink);
+  background: var(--well-bg);
+  border: 1px solid var(--neu-edge);
+  border-radius: 9999px;
+  box-shadow: var(--neu-in-sm);
+  padding: 0.36rem 0.68rem;
+  max-width: 245px;
+  transition: box-shadow 140ms var(--ease);
+}
+
+.cs-inline-field select:focus {
+  box-shadow: var(--neu-in), 0 0 0 2px color-mix(in srgb, var(--focus) 22%, transparent);
+  outline: none;
+}
+
+.cs-preset-summary {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+  padding: 0 0.15rem;
+}
+
+/* Full-Page Workspace with Flush Edge Spine Tags & Slide-Over Drawers */
+.cs-dashboard {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.cs-circuit-shell {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+  border-radius: 22px;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--neu-edge);
+  box-shadow: var(--neu-out);
+}
+
+.cs-circuit-card {
+  flex: 1 1 auto;
+  min-width: 0;
+  position: relative;
+  padding: 0.72rem;
+  background: var(--panel);
+}
+
+/* Flush Full-Height Embedded Black Spine Tags (Sibling Divs Inside cs-circuit-shell) */
+.cs-edge-tag {
+  flex: 0 0 34px;
+  width: 34px;
+  position: relative;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #141417;
+  color: rgba(255, 255, 255, 0.94);
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition: background-color 140ms var(--ease), color 140ms var(--ease), box-shadow 140ms var(--ease);
+}
+
+.cs-edge-tag:focus-visible {
+  box-shadow: inset 0 0 0 2px #a78bfa;
+}
+
+.cs-edge-tag.is-left {
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset -4px 0 8px rgba(0, 0, 0, 0.34);
+}
+
+.cs-edge-tag.is-right {
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 4px 0 8px rgba(0, 0, 0, 0.34);
+}
+
+.cs-edge-tag-inner {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.46rem;
+  padding: 0.75rem 0.2rem;
+  font: 500 0.72rem/1 var(--font-sans);
+  letter-spacing: 0.02em;
+  transform: rotate(180deg);
+  transform-origin: center center;
+}
+
+.cs-edge-tag:hover {
+  background: #1f2026;
+  color: #ffffff;
+}
+
+.cs-edge-tag.is-active {
+  background: #6d28d9;
+  color: #ffffff;
+  box-shadow: inset 0 0 14px rgba(30, 12, 68, 0.28);
+}
+
+.cs-edge-grip {
+  width: 2.5px;
+  height: 16px;
+  border-radius: 9999px;
+  background: rgba(167, 139, 250, 0.65);
+  flex-shrink: 0;
+}
+
+.cs-edge-tag:hover .cs-edge-grip,
+.cs-edge-tag.is-active .cs-edge-grip {
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.cs-edge-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.15rem;
+  min-height: 1.24rem;
+  padding: 0.26rem 0.08rem;
+  border-radius: 9999px;
+  background: #6d28d9;
+  color: #ffffff;
+  font: 600 0.62rem/1 var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.cs-edge-tag.is-active .cs-edge-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.cs-edge-chevron {
+  opacity: 0.84;
+  flex-shrink: 0;
+  transition: transform 160ms var(--ease);
+}
+
+.cs-edge-tag.is-active .cs-edge-chevron {
+  transform: rotate(180deg);
+}
+
+/* Tactile Slide-Over Drawers */
+.cs-side-drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: min(352px, 86vw);
+  z-index: 72;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--neu-edge);
+  color: var(--ink);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.22);
+}
+
+:root[data-theme="dark"] .cs-side-drawer {
+  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.62);
+}
+
+.cs-side-drawer.is-left {
+  left: 0;
+  border-left: none;
+  border-radius: 0 22px 22px 0;
+  animation: csDrawerInLeft 180ms var(--ease);
+}
+
+.cs-side-drawer.is-right {
+  right: 0;
+  border-right: none;
+  border-radius: 22px 0 0 22px;
+  animation: csDrawerInRight 180ms var(--ease);
+}
+
+@keyframes csDrawerInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes csDrawerInRight {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.cs-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem 0.72rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.cs-drawer-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.cs-drawer-head p {
+  margin: 0.14rem 0 0;
+  font: 500 0.72rem/1.2 var(--font-mono);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 240px;
+}
+
+.cs-drawer-close {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 9999px;
+  border: 1px solid var(--neu-edge);
+  background: var(--well-bg);
+  box-shadow: var(--neu-out-sm);
+  color: var(--ink);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 140ms var(--ease);
+}
+
+.cs-drawer-close:hover {
+  background: var(--hover-tint);
+}
+
+.cs-drawer-search {
+  padding: 0.62rem 0.95rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.cs-drawer-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.75rem 0.9rem 1rem;
+  display: grid;
+  gap: 0.68rem;
+  align-content: start;
+}
+
+.cs-dash-card {
+  background: var(--panel);
+  border: 1px solid var(--neu-edge);
+  border-radius: 18px;
+  box-shadow: var(--neu-out-sm);
+}
+
+.cs-palette-search {
+  width: 100%;
+  font-family: var(--font-sans);
+  font-size: 0.81rem;
+  color: var(--ink);
+  background: var(--well-bg);
+  border: 1px solid var(--neu-edge);
+  border-radius: 9999px;
+  box-shadow: var(--neu-in-sm);
+  padding: 0.44rem 0.82rem;
+  transition: box-shadow 140ms var(--ease);
+}
+
+.cs-palette-search:focus {
+  box-shadow: var(--neu-in), 0 0 0 2px color-mix(in srgb, var(--focus) 22%, transparent);
+  outline: none;
+}
+
+.cs-palette-cat {
+  display: grid;
+  gap: 0.34rem;
+}
+
+.cs-palette-cat h3 {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 0.12rem 0 0;
+}
+
+.cs-palette-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.38rem;
+}
+
+.cs-palette-item {
+  display: grid;
+  justify-items: center;
+  gap: 0.24rem;
+  padding: 0.52rem 0.32rem;
+  background: var(--panel);
+  border: 1px solid var(--neu-edge);
+  border-radius: 14px;
+  box-shadow: var(--neu-out-sm);
+  font-size: 0.71rem;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: grab;
+  text-align: center;
+  white-space: normal;
+  line-height: 1.2;
+  transition: background 140ms var(--ease), box-shadow 140ms var(--ease);
+}
+
+.cs-palette-item:hover {
+  background: var(--hover-tint);
+}
+
+.cs-palette-item.active:hover {
+  background: var(--action-hover);
+}
+
+.cs-palette-icon {
+  width: 50px;
+  height: 28px;
+  overflow: visible;
+}
+
+.cs-palette-item.active .cs-stroke,
+.cs-palette-item.active .cs-stroke-thick,
+.cs-palette-item.active .cs-stroke-accent {
+  stroke: var(--on-action);
+}
+
+/* Full-Page Dotted Schematic Canvas */
+.cs-center-col {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.cs-canvas-wrap {
+  position: relative;
+  background: var(--plot-bg);
+  border: 1px solid var(--neu-edge);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: var(--neu-in);
+}
+
+.cs-canvas {
+  display: block;
+  width: 100%;
+  height: clamp(540px, calc(100dvh - 155px), 940px);
+  background-color: transparent;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.cs-canvas:active {
+  cursor: grabbing;
+}
+
+.cs-canvas.is-placing,
+.cs-canvas.is-wiring,
+.cs-canvas.is-box-select {
+  cursor: crosshair;
+}
+
+.cs-marquee-rect {
+  fill: color-mix(in srgb, var(--action) 12%, transparent);
+  stroke: var(--action);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 3;
+}
+
+.cs-grid-dot {
+  fill: rgba(17, 17, 20, 0.34);
+  opacity: 1;
+}
+
+:root[data-theme="dark"] .cs-grid-dot {
+  fill: rgba(255, 255, 255, 0.28);
+}
+
+/* Schematic Symbol SVG Strokes */
+.cs-stroke {
+  stroke: var(--ink-secondary);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cs-stroke-thick {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.cs-stroke-accent {
+  stroke: var(--trace);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.cs-fill-panel {
+  fill: var(--panel);
+}
+
+.cs-fill-scope {
+  fill: var(--plot-bg);
+}
+
+.cs-fill-accent {
+  fill: var(--trace);
+}
+
+.cs-pin-sign {
+  font-size: 10px;
+  font-weight: 700;
+  fill: var(--muted);
+  font-family: var(--font-mono);
+}
+
+.cs-meter-letter {
+  font-size: 14px;
+  font-weight: 700;
+  fill: var(--trace);
+  font-family: var(--font-mono);
+}
+
+.cs-sym-mini {
+  font-size: 6.5px;
+  font-weight: 700;
+  fill: var(--muted);
+  font-family: var(--font-mono);
+}
+
+.cs-mic-box {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.cs-mic-wave {
+  width: 100%;
+  height: 44px;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+
+.cs-mic-live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--error);
+  margin-right: 4px;
+}
+
+.cs-switch-hit {
+  cursor: pointer;
+}
+
+/* Canvas Components & Wires */
+.cs-comp {
+  cursor: move;
+}
+
+.cs-comp-box {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 1.2;
+}
+
+.cs-comp:hover .cs-comp-box {
+  stroke: var(--border-strong);
+}
+
+.cs-comp-box.selected {
+  stroke: var(--focus);
+  stroke-dasharray: 4 3;
+  fill: color-mix(in srgb, var(--focus) 10%, transparent);
+}
+
+.cs-comp-label {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--ink);
+  pointer-events: none;
+}
+
+.cs-comp-value {
+  font-size: 10px;
+  fill: var(--muted);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  pointer-events: none;
+}
+
+.cs-comp-meter-readout {
+  fill: var(--trace);
+  font-weight: 600;
+}
+
+.cs-pin-hit {
+  cursor: crosshair;
+}
+
+.cs-pin-dot {
+  fill: var(--page);
+  stroke: var(--action);
+  stroke-width: 1.6;
+}
+
+.cs-pin-dot.hovered,
+.cs-pin-dot.start {
+  fill: var(--action);
+  stroke: var(--on-action);
+  stroke-width: 1.8;
+}
+
+.cs-wire-tap-ring {
+  fill: color-mix(in srgb, var(--action) 16%, transparent);
+  stroke: var(--trace);
+  stroke-width: 1.6;
+}
+
+.cs-wire-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  cursor: move;
+}
+
+.cs-wire-halo {
+  fill: none;
+  stroke: var(--focus);
+  stroke-width: 5.5;
+  opacity: 0.38;
+}
+
+.cs-wire-line {
+  fill: none;
+  stroke: var(--ink-secondary);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.cs-wire-group.energized .cs-wire-line {
+  stroke: var(--trace);
+}
+
+.cs-wire-flow {
+  fill: none;
+  stroke: var(--on-action);
+  stroke-width: 1.4;
+  stroke-dasharray: 3 10;
+  opacity: 0.7;
+  pointer-events: none;
+  animation: cs-flow 0.9s linear infinite;
+}
+
+@keyframes cs-flow {
+  to {
+    stroke-dashoffset: -13;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-wire-flow {
+    animation: none;
+  }
+}
+
+.cs-wire-junction {
+  fill: var(--trace);
+}
+
+.cs-wire-preview {
+  fill: none;
+  stroke: var(--action);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+  pointer-events: none;
+}
+
+.cs-ghost {
+  opacity: 0.55;
+}
+
+.cs-canvas-hud {
+  padding: 0.38rem 0.75rem;
+  font-size: 0.78rem;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--muted);
+  background: var(--raised);
+  border-top: 1px solid var(--border);
+}
+
+.cs-canvas-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.5rem 0.85rem;
+  background: var(--well-bg);
+  border: 1px solid var(--neu-edge);
+  border-radius: 14px;
+  font-size: 0.78rem;
+  box-shadow: var(--neu-in-sm);
+}
+
+.cs-canvas-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.cs-zoom-controls {
+  display: flex;
+  gap: 0.3rem;
+}
+
+/* Anchored Floating Popups Near Pressed Elements */
+.cs-anchored-win {
+  background: var(--panel);
+  border: 1px solid var(--neu-edge);
+  border-radius: 22px;
+  padding: 0.82rem 0.9rem;
+  display: grid;
+  gap: 0.48rem;
+  box-shadow: var(--neu-out-lg);
+  z-index: 25;
+}
+
+.cs-anchored-win.is-positioned {
+  position: absolute;
+  width: min(296px, calc(100% - 20px));
+  max-height: min(370px, calc(100% - 48px));
+  overflow-y: auto;
+}
+
+.cs-anchored-win.cs-anchored-editor.is-positioned {
+  width: min(316px, calc(100% - 20px));
+  max-height: min(430px, calc(100% - 36px));
+}
+
+.cs-float-diag-box {
+  position: absolute;
+  top: 0.65rem;
+  left: 0.65rem;
+  width: min(340px, calc(100% - 1.3rem));
+  max-height: min(230px, calc(100% - 3rem));
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--neu-edge);
+  border-radius: 20px;
+  padding: 0.72rem 0.85rem;
+  display: grid;
+  gap: 0.42rem;
+  box-shadow: var(--neu-out-lg);
+  z-index: 22;
+}
+
+.cs-float-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--border);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.cs-anchored-win.is-dragging .cs-float-head {
+  cursor: grabbing;
+}
+
+.cs-float-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.cs-float-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.32rem;
+  padding-top: 0.22rem;
+}
+
+.cs-editor-foot {
+  justify-content: flex-end;
+  border-top: 1px solid var(--border);
+  padding-top: 0.48rem;
+}
+
+.cs-model-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.79rem;
+  color: var(--muted);
+}
+
+/* Right-Click Context Popup Menu Inside App */
+.cs-context-menu {
+  position: absolute;
+  min-width: 184px;
+  background: var(--panel);
+  border: 1px solid var(--neu-edge);
+  border-radius: 18px;
+  padding: 0.42rem;
+  display: grid;
+  gap: 0.14rem;
+  z-index: 30;
+  box-shadow: var(--neu-out-lg);
+}
+
+.cs-context-title {
+  padding: 0.28rem 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 0.15rem;
+}
+
+.cs-context-item {
+  font-family: var(--font-sans);
+  font-size: 0.81rem;
+  text-align: left;
+  padding: 0.38rem 0.55rem;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.cs-context-item:hover {
+  background: var(--raised);
+}
+
+.cs-context-item.danger {
+  color: var(--error);
+}
+
+.cs-comp-actions {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.cs-details-body {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.cs-comp-desc {
+  margin: 0;
+  font-size: 0.79rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.cs-comp-formula {
+  display: block;
+  font-size: 0.8rem;
+  padding: 0.42rem 0.58rem;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  overflow-x: auto;
+}
+
+.cs-latex-formula .katex {
+  font-size: 0.92em;
+}
+
+.cs-inherent-grid {
+  margin: 0;
+  display: grid;
+  gap: 0.28rem;
+}
+
+.cs-inherent-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  padding: 0.28rem 0.48rem;
+  background: var(--raised);
+  border-radius: 6px;
+}
+
+.cs-inherent-row dt {
+  color: var(--muted);
+}
+
+.cs-inherent-row dd {
+  margin: 0;
+  font-weight: 600;
+  font-family: var(--font-mono);
+}
+
+/* Editor Inputs (Shared with Modal) */
+.cs-inspector-fields {
+  display: grid;
+  gap: 0.58rem;
+  margin-top: 0.4rem;
+}
+
+.cs-field-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+}
+
+.cs-field-row input[type="text"],
+.cs-field-row input[type="number"],
+.cs-field-row select,
+.cs-field-stack input[type="number"] {
+  width: 132px;
+  font-family: var(--font-mono);
+  font-size: 0.81rem;
+  color: var(--ink);
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.32rem 0.48rem;
+}
+
+.cs-field-row select {
+  font-family: var(--font-sans);
+}
+
+.cs-field-stack {
+  display: grid;
+  gap: 0.28rem;
+  font-size: 0.82rem;
+}
+
+.cs-field-stack input[type="number"] {
+  width: 100%;
+}
+
+.cs-field-stack input[type="range"] {
+  width: 100%;
+  accent-color: var(--action);
+}
+
+.cs-quick-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+}
+
+.cs-live-stat {
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.cs-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.cs-inspector-empty {
+  margin: 0.25rem 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+  display: grid;
+  gap: 0.4rem;
+}
+
+/* Diagnostics */
+.cs-diag-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.cs-diag {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  padding: 0.38rem 0.52rem;
+  border-radius: 7px;
+  background: var(--raised);
+  border: 1px solid var(--border);
+}
+
+.cs-diag.error {
+  color: var(--error);
+}
+
+.cs-diag.warning {
+  color: var(--warning);
+}
+
+.cs-diag-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  background: var(--panel);
+  border: 1px solid currentColor;
+}
+
+/* Measurement Meters */
+.cs-instruments {
+  display: grid;
+  gap: 0.48rem;
+}
+
+.cs-meter-card {
+  background: var(--well-bg);
+  border: 1px solid var(--neu-edge);
+  border-radius: 16px;
+  padding: 0.62rem 0.72rem;
+  box-shadow: var(--neu-in-sm);
+  display: grid;
+  gap: 0.35rem;
+}
+
+.cs-meter-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.8rem;
+}
+
+.cs-meter-status {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-size: 0.73rem;
+  color: var(--muted);
+}
+
+.cs-meter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.32rem 0.5rem;
+}
+
+.cs-meter-grid small {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.cs-meter-grid strong {
+  font-size: 0.82rem;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Modals (Oscilloscope & Spectral Characteristics Analyzer) */
+.cs-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, var(--page) 78%, transparent);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  z-index: 40;
+}
+
+.cs-modal {
+  width: min(460px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--neu-edge);
+  border-radius: 26px;
+  padding: 1.25rem;
+  display: grid;
+  gap: 0.75rem;
+  box-shadow: var(--neu-out-lg);
+}
+
+.cs-modal-sm {
+  width: min(410px, 100%);
+}
+
+.cs-modal-lg {
+  width: min(820px, 100%);
+}
+
+.cs-modal-backdrop.is-fullscreen {
+  padding: 0;
+}
+
+.cs-modal.is-fullscreen {
+  width: 100vw;
+  height: 100vh;
+  max-height: 100vh;
+  border-radius: 0;
+  border: none;
+  padding: 1rem 1.4rem;
+  align-content: start;
+}
+
+.cs-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.cs-modal-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.cs-modal-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.cs-modal-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+}
+
+/* Oscilloscope Panel */
+.cs-scope-card {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.cs-scope-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.cs-scope-canvas {
+  width: 100%;
+  height: 320px;
+  border-radius: 18px;
+  border: 1px solid var(--neu-edge);
+  box-shadow: var(--neu-in);
+  background: var(--plot-bg);
+  display: block;
+}
+
+.cs-scope-cursor-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.42rem 0.72rem;
+  background: var(--well-bg);
+  border: 1px solid var(--neu-edge);
+  border-radius: 12px;
+  box-shadow: var(--neu-in-sm);
+  font: 400 0.78rem/1.3 var(--font-mono);
+}
+
+.cs-cursor-hint {
+  color: var(--muted);
+  font-size: 0.72rem;
+  margin-left: auto;
+}
+
+.cs-scope-readouts {
+  display: grid;
+  gap: 0.32rem;
+  font-size: 0.78rem;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.cs-scope-ch {
+  display: grid;
+  grid-template-columns: 50px 1fr 1fr 1fr;
+  gap: 0.35rem;
+  padding: 0.34rem 0.55rem;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+
+.cs-phase-ch {
+  background: color-mix(in srgb, var(--focus) 10%, var(--raised));
+  border-color: color-mix(in srgb, var(--focus) 32%, var(--border));
+}
+
+.cs-phase-ch .cs-ch-title {
+  color: var(--focus);
+  font-weight: 600;
+}
+
+.cs-zoom-badge {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-size: 0.72rem;
+  padding: 0.2rem 0.45rem;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--muted);
+  user-select: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.cs-ch1 .cs-ch-title {
+  color: var(--action-text);
+  font-weight: 600;
+}
+
+.cs-ch2 .cs-ch-title {
+  color: var(--ink-secondary);
+  font-weight: 600;
+}
+
+/* Spectral Characteristics Analyzer */
+.cs-spectrum-panel {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.cs-spectrum-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.cs-workspace-inputs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.7rem;
+  padding: 0.38rem 0.58rem;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.76rem;
+}
+
+.cs-freq-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.32rem;
+}
+
+.cs-band-label {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.cs-freq-chip {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-size: 0.73rem;
+  font-weight: 500;
+  color: var(--action-text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.16rem 0.46rem;
+  cursor: pointer;
+}
+
+.cs-freq-chip:hover {
+  border-color: var(--action);
+}
+
+.cs-spectrum-formulas {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.cs-spectrum-formulas .cs-latex-formula {
+  display: block;
+  padding: 0.36rem 0.58rem;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  overflow-x: auto;
+}
+
+.cs-spectrum-canvas {
+  width: 100%;
+  border-radius: 18px;
+  border: 1px solid var(--neu-edge);
+  box-shadow: var(--neu-in);
+  background: var(--plot-bg);
+  display: block;
+  cursor: crosshair;
+}
+
+.cs-spectrum-cursor {
+  font: 400 0.78rem/1.3 var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  padding: 0.36rem 0.65rem;
+  background: var(--well-bg);
+  border: 1px solid var(--neu-edge);
+  border-radius: 12px;
+  box-shadow: var(--neu-in-sm);
+}
+
+.cs-spectrum-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.cs-metric-box {
+  padding: 0.5rem 0.68rem;
+  background: var(--well-bg);
+  border: 1px solid var(--neu-edge);
+  border-radius: 14px;
+  box-shadow: var(--neu-in-sm);
+  display: grid;
+  gap: 0.14rem;
+}
+
+.cs-metric-box small {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.cs-metric-box strong {
+  font-size: 0.84rem;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.cs-harmonics-wrap {
+  overflow-x: auto;
+}
+
+.cs-harmonics-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.cs-harmonics-table th,
+.cs-harmonics-table td {
+  padding: 0.34rem 0.55rem;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+}
+
+.cs-harmonics-table th:first-child,
+.cs-harmonics-table td:first-child {
+  text-align: left;
+}
+
+/* Drawer Inner Controls & Measurement Outputs Stack */
+.cs-right-rail {
+  display: grid;
+  gap: 0.68rem;
+  min-width: 0;
+  align-content: start;
+}
+
+.cs-dash-card {
+  padding: 0.72rem 0.78rem;
+  display: grid;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.cs-dash-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding-bottom: 0.38rem;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+
+.cs-dash-head h2 {
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  margin: 0;
+  color: var(--ink);
+}
+
+.cs-sim-state {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-size: 0.73rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.cs-sim-state.is-running {
+  color: var(--action-text);
+}
+
+.cs-sim-state.is-paused {
+  color: var(--muted);
+}
+
+.cs-ctrl-transport {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.cs-ctrl-fields {
+  display: grid;
+  gap: 0.42rem;
+}
+
+.cs-dash-field {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.cs-dash-field select {
+  width: 100%;
+  min-width: 0;
+  font-family: var(--font-sans);
+  font-size: 0.79rem;
+  color: var(--ink);
+  background: var(--well-bg);
+  border: 1px solid var(--neu-edge);
+  border-radius: 9999px;
+  box-shadow: var(--neu-in-sm);
+  padding: 0.34rem 0.65rem;
+  transition: box-shadow 140ms var(--ease);
+}
+
+.cs-dash-field select:focus {
+  box-shadow: var(--neu-in), 0 0 0 2px color-mix(in srgb, var(--focus) 22%, transparent);
+  outline: none;
+}
+
+.cs-controls-card .cs-preset-summary {
+  padding: 0;
+  font-size: 0.77rem;
+  line-height: 1.4;
+}
+
+.cs-ctrl-instruments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.cs-ctrl-instruments .cs-btn {
+  flex: 1 1 auto;
+}
+
+.cs-outputs-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.cs-outputs-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  gap: 0.45rem;
+  align-content: start;
+}
+
+.cs-output-card {
+  background: var(--well-bg);
+  border: 1px solid var(--neu-edge);
+  border-radius: 16px;
+  padding: 0.58rem 0.68rem;
+  box-shadow: var(--neu-in-sm);
+  display: grid;
+  gap: 0.34rem;
+  min-width: 0;
+}
+
+.cs-output-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.79rem;
+  min-width: 0;
+}
+
+.cs-output-head strong {
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cs-output-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.3rem 0.5rem;
+}
+
+.cs-output-grid small {
+  display: block;
+  font-size: 0.69rem;
+  color: var(--muted);
+}
+
+.cs-output-grid strong {
+  font-size: 0.8rem;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--ink);
+}
+
+.cs-node-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--neu-edge);
+  border-radius: 14px;
+  background: var(--well-bg);
+  box-shadow: var(--neu-in-sm);
+}
+
+.cs-node-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.76rem;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.cs-node-table th,
+.cs-node-table td {
+  padding: 0.32rem 0.52rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.cs-node-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.cs-node-table th {
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--panel);
+}
+
+.cs-node-table th:first-child,
+.cs-node-table td:first-child {
+  text-align: left;
+  max-width: 165px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.cs-node-table th:last-child,
+.cs-node-table td:last-child {
+  text-align: right;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.cs-outputs-empty {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--muted);
+  padding: 0.25rem 0.1rem;
+}
+
+@media (max-width: 960px) {
+  .cs-canvas {
+    height: clamp(460px, calc(100dvh - 175px), 780px);
+  }
+  .cs-float-diag-box {
+    position: static;
+    width: 100%;
+    max-height: none;
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
+    box-shadow: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .cs-circuit-name {
+    max-width: 140px;
+  }
+}
+
+@media (max-width: 600px) {
+  main.circuit-wide {
+    padding: 3.4rem 1.85rem 0.8rem;
+  }
+  .cs-circuit-shell {
+    border-radius: 16px;
+  }
+  .cs-circuit-card {
+    padding: 0.5rem;
+  }
+  .cs-edge-tag {
+    flex-basis: 28px;
+    width: 28px;
+  }
+  .cs-edge-tag-inner {
+    padding: 0.55rem 0.14rem;
+    font-size: 0.66rem;
+    gap: 0.35rem;
+  }
+  .cs-topbar {
+    padding: 0.5rem 0.65rem;
+    border-radius: 16px;
+  }
+  .cs-scope-ch {
+    grid-template-columns: 38px 1fr 1fr;
+  }
+  .cs-spectrum-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 539px) {
+  .cs-anchored-win {
+    width: 100%;
+    max-height: none;
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
+    box-shadow: none;
+  }
+}
