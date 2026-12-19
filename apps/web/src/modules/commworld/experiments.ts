@@ -1,4 +1,4 @@
-import { CommCameraMode, CommLayers, CommReceiverId, CommSimParams } from './state';
+import { RECEIVERS, CommWorldSnapshot, CommCameraMode, CommLayers, CommReceiverId, CommSimParams } from './state';
 
 export interface CommExperiment {
   id: string;
@@ -161,3 +161,18 @@ export const COMM_EXPERIMENTS: readonly CommExperiment[] = [
     presetLayers: { coverageMap: true, wavefronts: true, multipath: true },
   },
 ] as const;
+
+export function experimentSnapshot(state: CommWorldSnapshot, exp: CommExperiment): CommWorldSnapshot {
+  const rx = RECEIVERS.find((r) => r.id === exp.presetReceiver);
+  return {
+    ...state,
+    params: { ...state.params, ...exp.presetParams },
+    layers: { ...state.layers, ...exp.presetLayers },
+    xrayMode: false,
+    journeyActive: false,
+    activeExperimentId: exp.id,
+    activeReceiverId: exp.presetReceiver ?? state.activeReceiverId,
+    cameraMode: exp.presetCamera ?? state.cameraMode,
+    focusTargetId: rx?.equipmentId ?? state.focusTargetId,
+  };
+}

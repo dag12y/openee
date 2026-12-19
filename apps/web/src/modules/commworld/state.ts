@@ -488,7 +488,22 @@ class CommWorldStore {
       params: nextParams,
     };
     this.emit();
-    if (syncExternal && !this.isApplyingExternal) {
+    if (syncExternal) this.publish(patch);
+  }
+
+  /** Commit a complete validated transition once. Only changed params cross views. */
+  public applySnapshot(next: CommWorldSnapshot) {
+    const previous = this.state.params;
+    const changes = Object.entries(next.params).filter(
+      ([key, value]) => previous[key as keyof CommSimParams] !== value,
+    );
+    this.state = next;
+    this.emit();
+    if (changes.length) this.publish(Object.fromEntries(changes));
+  }
+
+  private publish(patch: Partial<CommSimParams>) {
+    if (!this.isApplyingExternal) {
       try {
         this.channel?.postMessage(patch);
         window.dispatchEvent(new CustomEvent('openee-commworld-params', { detail: patch }));

@@ -8,10 +8,13 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0 --port 3000",
     "lint": "tsc --noEmit",
-    "test": "npm run build && node --test tests/browser.test.mjs"
+    "test": "npm run build && node --test tests/browser.test.mjs tests/controller.test.mjs",
+    "test:ai": "npm run build && node --test tests/commworld.browser.test.mjs"
   },
   "dependencies": {
-    "katex": "^0.19.1"
+    "@huggingface/tokenizers": "0.2.0",
+    "katex": "^0.19.1",
+    "onnxruntime-web": "1.31.1"
   },
   "devDependencies": {
     "@types/katex": "^0.16.8",

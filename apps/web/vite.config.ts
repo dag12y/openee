@@ -7,6 +7,8 @@ const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 export default defineConfig({
   publicDir: fileURLToPath(new URL("../../public", import.meta.url)),
   plugins: [tailwindcss()],
+  // Pre-bundle worker-only imports in dev so first use does not reload the lab.
+  optimizeDeps: { include: ["@huggingface/tokenizers", "onnxruntime-web/webgpu"] },
   server: {
     host: "0.0.0.0",
     port: 3000,

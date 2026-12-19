@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CommandPanel } from './ai/CommandPanel';
 import {
   Camera,
   ChevronDown,
@@ -48,7 +49,7 @@ import {
   recordMicrophoneToBuffer,
   runReceiverAudioPipeline,
 } from './signalEngine';
-import { COMM_EXPERIMENTS, CommExperiment } from './experiments';
+import { COMM_EXPERIMENTS, CommExperiment, experimentSnapshot } from './experiments';
 import { CommWorldController, mountCommWorldScene } from './CommWorldScene';
 import { SpectrumCanvas, WaveformCanvas } from './WaveformCanvas';
 import { WorldMinimap } from './WorldMinimap';
@@ -347,17 +348,7 @@ export const CommWorldView: React.FC = () => {
   }, []);
 
   const applyExperiment = useCallback((exp: CommExperiment) => {
-    commWorldStore.updateParams(exp.presetParams);
-    if (exp.presetLayers) commWorldStore.updateLayers(exp.presetLayers);
-    const rx = exp.presetReceiver ? RECEIVERS.find((r) => r.id === exp.presetReceiver) : undefined;
-    commWorldStore.patch({
-      xrayMode: false,
-      journeyActive: false,
-      activeExperimentId: exp.id,
-      ...(exp.presetReceiver ? { activeReceiverId: exp.presetReceiver } : {}),
-      ...(exp.presetCamera ? { cameraMode: exp.presetCamera } : {}),
-      ...(rx ? { focusTargetId: rx.equipmentId } : {}),
-    });
+    commWorldStore.applySnapshot(experimentSnapshot(commWorldStore.getState(), exp));
     setProbe(null);
   }, []);
 
@@ -573,6 +564,8 @@ export const CommWorldView: React.FC = () => {
           </div>
         )}
       </div>
+
+      <CommandPanel coverage={snap.layers.coverageMap && !snap.xrayMode} onChange={() => setProbe(null)} />
 
       {/* Top-Right Minimap & Layers/Quality Control */}
       <div className="absolute top-3 right-3 z-20 flex flex-col items-end gap-1.5 pointer-events-auto">
