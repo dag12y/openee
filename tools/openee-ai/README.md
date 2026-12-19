@@ -1,8 +1,24 @@
 # OpenEE AI in simulation labs
 
-Open `#/labs/commworld`, select **OpenEE AI**, type an instruction and press Enter. Suggestions fill the input for review. The first request loads the pinned [model](https://huggingface.co/dag12yi/openee-ai/tree/6bce8a4a86323a2fefe58df9cca3f8d72ce86d3f) and the ONNX Web runtime. Commands and history stay in the tab. Cache Storage can retain the model and WASM across sessions. Offline use still requires access to the application shell and worker.
+Open `#/labs/commworld`, select **OpenEE AI**, type an instruction and press Enter. Suggestions fill the input for review. The first FLAN command loads the pinned [model](https://huggingface.co/dag12yi/openee-ai/tree/6bce8a4a86323a2fefe58df9cca3f8d72ce86d3f) and the ONNX Web runtime. Commands and history stay in the tab. Cache Storage can retain the model and WASM across sessions. Offline use still requires access to the application shell and worker.
 
 Try “set the carrier to 12 kHz, message frequency to 500 Hz and amplitude to 2 volts”, “switch to FM and increase the frequency deviation”, “tune the car radio to the transmitter”, “show me overmodulation”, “follow the car”, “show the coverage map”, “show me inside the receiver”, “reset the simulation” or “undo”.
+
+## Drawing circuits
+
+Open **OpenEE AI** and ask for a schematic. This opens Circuit Simulation or adds a drawing to an open canvas. Existing components and wires stay in place. New diagrams share the simulator’s ground. Use Undo to remove the last drawing. The editor uses its normal autosave, history, selection, export and ngspice simulation paths.
+
+- “Draw a voltage divider with R1 = 1 kΩ and R2 = 2 kΩ and a 9 V battery.”
+- “Draw an RC high-pass filter with a 2 kΩ resistor and a 100 nF capacitor.”
+- “Draw a circuit with a 9 V battery and three resistors in parallel.”
+- “Build a series RLC circuit with R = 40 Ω, L = 100 mH and C = 1 µF.”
+- In CommWorld, “Draw my current transmitter” uses the corresponding analog preset and the active carrier and message frequencies. The preset approximates the transmitter. It cannot reproduce the 3D radio channel or propagation. Incompatible frequencies are rejected.
+
+The drawing model recognizes 16 circuit families. Series and parallel resistor networks support two to six resistors. The voltmeter measures the last resistor. The two-resistor divider defaults to 9 V and 1 kΩ per resistor. RC low-pass, RC high-pass and series RLC accept component and AC source values. Inverting op-amp, rectifier, wireless AM radio, noise filter and the six analog schemes use existing example circuits. Arbitrary wiring and unsupported combinations are rejected. Ask “Draw me a circuit” to see examples.
+
+Run `uv run --no-project --python 3.12 python tools/openee-ai/train_circuits.py` from the repository root to reproduce the small classifier on CPU. Training uses 130 labeled phrases with a bag-of-words softmax model including a rejection class. The 12,643-byte weights ship with the drawing worker. The classifier matched 17/17 held-out topology phrases. This small check only measures classification. It does not measure open-ended circuit design. The published FLAN model is unchanged.
+
+The parser checks the complete topology description, supported components, values and units. The circuit builder creates the component graph or adapts a preset. The editor validates pin references and compiles the diagram before insertion. Run `node --test tests/drawing.test.mjs` in `apps/web` for the classifier and topology checks, and `npm run test:ai` for production browser verification.
 
 ## Other simulations
 

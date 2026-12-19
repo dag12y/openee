@@ -1,3 +1,6 @@
+import { attachEditor } from "../ai/circuit-bridge";
+import { schematic } from "../ai/schematic";
+import { analogPresets, type Drawing } from "../ai/draw";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CircuitCanvas, type PopupAnchorPos } from "./CircuitCanvas";
@@ -56,6 +59,7 @@ const MAX_HISTORY = 40;
 const CIRCUIT_AUTOSAVE_KEY = "openee-circuit-autosave";
 
 interface CircuitHistoryState {
+  drawing?: { name: string; presetId: string; zoom: number; pan: { x: number; y: number } };
   components: CircuitComponent[];
   wires: CircuitWire[];
 }
@@ -759,6 +763,13 @@ export function CircuitSandbox({ initialLaunch }: { initialLaunch?: CircuitLaunc
     if (past.length === 0) return;
     const target = past[past.length - 1]!;
     const currentSnapshot = cloneState(components, wires);
+    if (target.drawing) {
+      currentSnapshot.drawing = {name: circuitName, presetId, zoom, pan};
+      setCircuitName(target.drawing.name);
+      setPresetId(target.drawing.presetId);
+      handleViewportChange(target.drawing.zoom, target.drawing.pan);
+      setIoNotice(null);
+    }
     setPast(h => h.slice(0, -1));
     setFuture(f => [...f, currentSnapshot]);
     setComponents(target.components);
@@ -767,12 +778,19 @@ export function CircuitSandbox({ initialLaunch }: { initialLaunch?: CircuitLaunc
     setSelectedWireIds(prev => prev.filter(id => target.wires.some(w => w.id === id)));
     setEditingCompId(null);
     pushCircuitToWorker(target.components, target.wires, 0);
-  }, [past, components, wires, pushCircuitToWorker]);
+  }, [past, components, wires, pushCircuitToWorker, circuitName, presetId, zoom, pan, handleViewportChange]);
 
   const handleRedo = useCallback(() => {
     if (future.length === 0) return;
     const target = future[future.length - 1]!;
     const currentSnapshot = cloneState(components, wires);
+    if (target.drawing) {
+      currentSnapshot.drawing = {name: circuitName, presetId, zoom, pan};
+      setCircuitName(target.drawing.name);
+      setPresetId(target.drawing.presetId);
+      handleViewportChange(target.drawing.zoom, target.drawing.pan);
+      setIoNotice(null);
+    }
     setFuture(f => f.slice(0, -1));
     setPast(h => [...h.slice(-(MAX_HISTORY - 1)), currentSnapshot]);
     setComponents(target.components);
@@ -781,7 +799,7 @@ export function CircuitSandbox({ initialLaunch }: { initialLaunch?: CircuitLaunc
     setSelectedWireIds(prev => prev.filter(id => target.wires.some(w => w.id === id)));
     setEditingCompId(null);
     pushCircuitToWorker(target.components, target.wires, 0);
-  }, [future, components, wires, pushCircuitToWorker]);
+  }, [future, components, wires, pushCircuitToWorker, circuitName, presetId, zoom, pan, handleViewportChange]);
 
   const handleDeleteSelected = useCallback(
     (compIdsToDelete: readonly string[], wireIdsToDelete: readonly string[]) => {
@@ -925,14 +943,19 @@ export function CircuitSandbox({ initialLaunch }: { initialLaunch?: CircuitLaunc
   const handleLoadPreset = (id: string) => {
     const found = CIRCUIT_PRESETS.find(p => p.id === id);
     if (!found) return;
-    pushHistorySnapshot(cloneState(components, wires));
-    const cloned = cloneDoc(found.document);
+    appendCircuit(found.document, found.id, false);
+  };
+
+  function appendCircuit(document: CircuitDocument, id: string, drawing: boolean) {
+    const prev = cloneState(components, wires);
+    if (drawing) prev.drawing = { name: circuitName, presetId, zoom, pan };
+    const cloned = cloneDoc(document);
 
     let maxX = 40;
     for (const c of components) {
       if (c.x > maxX) maxX = c.x;
     }
-    const targetX = components.length > 0 ? maxX + 180 : 100;
+    const targetX = components.length > 0 ? maxX + (drawing ? 320 : 180) : 100;
     const targetY = 100;
 
     let pMinX = Infinity;
@@ -968,10 +991,21 @@ export function CircuitSandbox({ initialLaunch }: { initialLaunch?: CircuitLaunc
 
     const combinedComps = [...components, ...newComps];
     const combinedWires = [...wires, ...newWires];
-    const connected = autoConnectCoincidentPins(combinedComps, combinedWires);
-
-    setPresetId(found.id);
-    setCircuitName(circuitName === "Untitled Circuit" ? found.document.name : `${circuitName} + ${found.document.name}`);
+    // Generated diagrams have explicit wires. Never join pins on an existing diagram.
+    const connected = drawing ? { comps: combinedComps, wires: combinedWires }
+      : autoConnectCoincidentPins(combinedComps, combinedWires);
+    pushHistorySnapshot(prev);
+    if (drawing) {
+      const width = Math.max(...newComps.map(c => c.x)) - targetX;
+      const height = Math.max(...newComps.map(c => c.y)) - targetY;
+      const scale = Math.min(1.5, 1040 / (width + 280), 620 / (height + 260));
+      handleViewportChange(scale, {
+        x: targetX + width / 2 - 520 / scale,
+        y: targetY + height / 2 - 310 / scale,
+      });
+    }
+    setPresetId(id);
+    setCircuitName(circuitName === "Untitled Circuit" ? document.name : `${circuitName} + ${document.name}`);
     setComponents(connected.comps);
     setWires(connected.wires);
     setSelectedCompIds(newComps.map(c => c.id));
@@ -980,6 +1014,54 @@ export function CircuitSandbox({ initialLaunch }: { initialLaunch?: CircuitLaunc
     setPlacingType(null);
     pushCircuitToWorker(connected.comps, connected.wires, 0, false);
   };
+
+  function insertDrawing(drawing: Drawing) {
+    if (paramBatchTimerRef.current !== null || moveStartRef.current) {
+      throw new Error("Finish the current edit and retry.");
+    }
+    let doc = schematic(drawing);
+    const p = drawing.current;
+    if (p) {
+      const preset = buildPresetFromLaunch({
+        preset: analogPresets[p.scheme], fc: p.fcHz, fm: p.fmHz, ac: p.AcV, am: p.AmV,
+        mu: p.mu, df: p.deltaFHz, kp: p.kpRadPerV, sb: p.ssbSideband, rv: p.vestigeRatio,
+      });
+      const frequency = (id: string) => preset.components.find(c => c.id === id)?.params.frequency;
+      if (frequency("v_c") !== p.fcHz || frequency("v_m") !== p.fmHz) {
+        throw new Error("These frequencies are outside the transmitter schematic's limits. Lower the message frequency in CommWorld.");
+      }
+      doc = {version: 1, name: preset.circuitName, components: preset.components, wires: preset.wires};
+    }
+    const validated = validateCircuitPayload(doc);
+    if (!validated.ok) throw new Error(validated.error);
+    if (components.length + doc.components.length > 250 || wires.length + doc.wires.length > 500) {
+      throw new Error("Not enough space for this drawing. Save your circuit before clearing the canvas.");
+    }
+    if (!compileCircuitToSpice(doc.components, doc.wires).canSimulate) {
+      throw new Error("The drawing failed circuit validation.");
+    }
+    const labels = new Set(components.map(c => c.params.label));
+    for (const c of doc.components) {
+      const label = c.params.label;
+      if (!label) continue;
+      let i = 2;
+      while (labels.has(c.params.label)) c.params.label = label + "_" + i++;
+      labels.add(c.params.label);
+    }
+    appendCircuit(doc, "", true);
+    return `Drew ${doc.name} with ${doc.components.length} components and ${doc.wires.length} wires.` +
+      (p ? ` Used the ${p.scheme} preset at ${p.fcHz} Hz carrier and ${p.fmHz} Hz message.` : "");
+  }
+
+  useEffect(() => attachEditor({
+    insert: insertDrawing,
+    undoDrawing() {
+      if (!past.at(-1)?.drawing || paramBatchTimerRef.current !== null || moveStartRef.current) return false;
+      handleUndo();
+      return true;
+    },
+  }, (text, error) => setIoNotice({kind: error ? "error" : "info", text})),
+    [components, wires, past, circuitName, presetId, zoom, pan, handleUndo]);
 
   const handleClearCanvas = () => {
     pushHistorySnapshot(cloneState(components, wires));

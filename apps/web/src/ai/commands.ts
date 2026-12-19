@@ -1,6 +1,7 @@
 export interface Prediction { label: string; confidence: number }
 
 export interface CommandTarget {
+  circuitContext?(): import('../modules/commworld/state').CommSimParams;
   prepare(text: string): { inputs: string[]; apply(predictions: Prediction[]): string };
   undo(): string;
   suggestions(): string[];

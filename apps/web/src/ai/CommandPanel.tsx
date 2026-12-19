@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, Sparkles, Undo2, X } from 'lucide-react';
-import type { CommandTarget } from './commands';
+import type { CommandTarget, Prediction } from './commands';
+import { insertDrawing } from './circuit-bridge';
+import { parseDrawing, drawingExamples } from './draw';
 import { modelRoot } from './release';
 
 const initialStatus = 'Local model · ~67 MB on first use';
@@ -14,6 +16,7 @@ export function CommandPanel({ target, onChange, coverage, lab }: {
 }) {
   const [examples, setExamples] = useState<string[]>([]);
   const worker = useRef<Worker | null>(null);
+  const drawingWorker = useRef<Worker | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -21,7 +24,7 @@ export function CommandPanel({ target, onChange, coverage, lab }: {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(initialStatus);
   const [log, setLog] = useState<{ command: string; reply: string; error: boolean }[]>([]);
-  useEffect(() => () => worker.current?.terminate(), []);
+  useEffect(() => () => { worker.current?.terminate(); drawingWorker.current?.terminate(); }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -39,6 +42,8 @@ export function CommandPanel({ target, onChange, coverage, lab }: {
   function cancel() {
     worker.current?.terminate();
     worker.current = null;
+    drawingWorker.current?.terminate();
+    drawingWorker.current = null;
     setBusy(false);
     setStatus(initialStatus);
   }
@@ -47,6 +52,7 @@ export function CommandPanel({ target, onChange, coverage, lab }: {
     const reply = result instanceof Error ? result.message : String(result);
     setLog(entries => [{ command, reply, error }, ...entries.slice(0, 19)]);
     setBusy(false);
+    if (error && reply.startsWith('Which circuit?')) setExamples(drawingExamples);
     if (!error) {
       setValue('');
       onChange?.();
@@ -60,35 +66,47 @@ export function CommandPanel({ target, onChange, coverage, lab }: {
     let starting = false;
     try {
       if (undo) return record(command, target.undo());
-      const request = target.prepare(command);
+      const context = target.circuitContext?.();
+      const drawing = parseDrawing(command, context);
+      const request = drawing ? {
+        inputs: [drawing.topic],
+        apply(predictions: Prediction[]) {
+          if (context !== target.circuitContext?.()) throw new Error('The transmitter changed. Please try again.');
+          if (predictions.length !== 1 || !predictions[0]) throw new Error('Invalid circuit prediction.');
+          return insertDrawing(drawing.validate(predictions[0]));
+        },
+      } : target.prepare(command);
       if (!request.inputs.length) return record(command, request.apply([]));
-      if (!window.Worker || !window.WebAssembly) throw new Error('Browser inference is unavailable. Use manual controls.');
+      if (!window.Worker || (!drawing && !window.WebAssembly)) throw new Error('Browser inference is unavailable. Use manual controls.');
       starting = true;
       setBusy(true);
       setStatus('Starting local inference…');
-      const client = worker.current ??= new Worker(new URL('./classifier.worker.ts', import.meta.url), { type: 'module' });
+      const active = drawing ? drawingWorker : worker;
+      const client = active.current ??= drawing
+        ? new Worker(new URL('./drawing-model.worker.ts', import.meta.url), { type: 'module' })
+        : new Worker(new URL('./classifier.worker.ts', import.meta.url), { type: 'module' });
       const fail = (message: string) => {
-        if (client !== worker.current) return;
+        if (client !== active.current) return;
         cancel();
         record(command, message, true);
       };
       client.onmessageerror = () => fail('Invalid worker response. Please retry.');
       client.onerror = () => fail('Could not start local inference. Check your connection and retry.');
       client.onmessage = ({ data }) => {
-        if (client !== worker.current) return;
+        if (client !== active.current) return;
         if (data.status) return setStatus(data.status);
         if (data.error || !Array.isArray(data.predictions)) {
           return fail(data.error === 'Failed to fetch' ? 'Download failed. Check your connection and retry.' :
             data.error || 'Invalid model response.');
         }
-        setStatus(`Ready · ${data.backend} · ${Math.round(data.elapsed)} ms`);
+        setStatus(drawing ? 'Circuit model · local' : `Ready · ${data.backend} · ${Math.round(data.elapsed)} ms`);
         try {
           record(command, request.apply(data.predictions));
         } catch (error) {
           record(command, error, true);
         }
       };
-      client.postMessage({ root: modelRoot, inputs: request.inputs });
+      client.postMessage(drawing ? drawing.topic : { root: modelRoot, inputs: request.inputs });
     } catch (error) {
       if (starting) cancel();
       record(command, error, true);
@@ -108,7 +126,7 @@ export function CommandPanel({ target, onChange, coverage, lab }: {
           {lab && <strong className="text-sm">{lab}</strong>}
           <div className="flex items-center gap-2">
             <span role="status" className="grow text-[var(--muted)]">{status}</span>
-            <button type="button" disabled={busy || !log.length} className={button} onClick={() => run('Undo', true)}>
+            <button type="button" disabled={busy || (!log.length && lab !== 'Circuit Simulation')} className={button} onClick={() => run('Undo', true)}>
               <Undo2 size={13} className="inline" /> Undo
             </button>
             <button type="button" className={button} aria-label="Close commands" onClick={close}><X size={14} /></button>

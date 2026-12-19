@@ -145,13 +145,22 @@ export function plan(before: CommWorldSnapshot, clauses: string[], predictions: 
 }
 
 export class CommandSession implements CommandTarget {
+  circuitContext() {
+    return commWorldStore.getState().params;
+  }
+
   suggestions() {
-    return ['Show me overmodulation', 'Follow the car', 'Set FM deviation to 3 kHz and increase channel noise'];
+    return ['Draw my current transmitter', 'Show me overmodulation', 'Follow the car', 'Set FM deviation to 3 kHz and increase channel noise'];
   }
 
   prepare(text: string) {
     const before = commWorldStore.getState();
-    const clauses = splitCommand(text);
+    const clauses = splitCommand(text).map(clause => clause
+      .replace(/^make (it|that) (?:(?:a little|a bit|slightly) )?(higher|lower)$/, (_, target, direction) =>
+        (direction === 'higher' ? 'increase ' : 'decrease ') + target)
+      .replace(/^(increase|decrease) (.+) (?:slightly|a bit|a little)$/, '$1 $2')
+      .replace(/^turn (?:the )?(noise|channel noise|volume) (up|down)$/, 'turn $2 $1')
+      .replace(/(\d) volts?$/, '$1 v'));
     return { inputs: clauses.map(modelInput), apply: (predictions: Prediction[]) => this.apply(before, clauses, predictions) };
   }
 

@@ -1,3 +1,5 @@
+import { drawingExamples } from './draw';
+import { undoDrawing } from './circuit-bridge';
 import vocabulary from '../../../../tools/openee-ai/vocabulary.json';
 import { clarify, modelInput, splitCommand, type CommandTarget, type Prediction } from './commands';
 import { controls, sameControls, commit, type Control } from './lab-controls';
@@ -84,6 +86,7 @@ export class LabSession implements CommandTarget {
 
   suggestions() {
     const active = this.read();
+    if (!active.length && this.slug === 'circuit-sandbox') return drawingExamples;
     return active.filter(c => active.filter(x => x.name === c.name).length === 1)
       .sort((a, b) => Number(b.name.endsWith('amplitude')) - Number(a.name.endsWith('amplitude')))
       .slice(0, 3).map(c => {
@@ -93,6 +96,7 @@ export class LabSession implements CommandTarget {
   }
 
   undo() {
+    if (this.slug === 'circuit-sandbox' && undoDrawing()) return 'Undid the last drawing.';
     const last = this.history.at(-1);
     if (!last || !this.current || !sameControls(this.read(), this.current.controls)) {
       throw new Error('No change to undo in this tab since the last edit.');
