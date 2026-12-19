@@ -433,6 +433,7 @@ export default function FundamentalsTab() {
               </div>
               <input
                 type="range"
+                data-ai="probability of a"
                 min="0.001"
                 max="0.5"
                 step="0.005"
@@ -461,6 +462,7 @@ export default function FundamentalsTab() {
               </div>
               <input
                 type="range"
+                data-ai="probability of b given a"
                 min="0.1"
                 max="1.0"
                 step="0.01"
@@ -489,6 +491,7 @@ export default function FundamentalsTab() {
               </div>
               <input
                 type="range"
+                data-ai="probability of b given not a"
                 min="0.001"
                 max="0.3"
                 step="0.005"

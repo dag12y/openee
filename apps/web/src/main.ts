@@ -1198,7 +1198,17 @@ function render(focus: boolean) {
       .then(mountFn => {
         if (seq !== renderSeq) return;
         main.replaceChildren();
-        cleanup = mountFn(main);
+        const unmountLab = mountFn(main);
+        let unmountCommands: (() => void) | undefined;
+        cleanup = () => {
+          unmountCommands?.();
+          unmountLab();
+        };
+        if (experiment.slug !== "commworld") {
+          void import("./ai/mount").then(({ mountCommands }) => {
+            if (seq === renderSeq) unmountCommands = mountCommands(main, experiment.slug, experiment.title);
+          });
+        }
         if (path !== "/labs/circuit-sandbox" && path !== "/labs/commworld") {
           const pager = buildModulePager(experiment.slug);
           if (pager) main.append(pager);

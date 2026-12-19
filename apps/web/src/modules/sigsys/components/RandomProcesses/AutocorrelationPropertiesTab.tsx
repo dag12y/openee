@@ -296,7 +296,7 @@ export default function AutocorrelationPropertiesTab({ data, processType, params
                 min={0.2}
                 max={3.0}
                 step={0.2}
-                value={candidateParam}
+                data-ai="parameter" value={candidateParam}
                 onChange={(e) => setCandidateParam(Number(e.target.value))}
                 className="w-24 accent-black cursor-pointer"
               />

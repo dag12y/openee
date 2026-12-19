@@ -417,6 +417,7 @@ export default function CLTTab({
               </div>
               <input
                 type="range"
+                data-ai="sample size"
                 min="1"
                 max="50"
                 step="1"
@@ -460,6 +461,7 @@ export default function CLTTab({
               </div>
               <input
                 type="range"
+                data-ai="experiments"
                 min="500"
                 max="8000"
                 step="500"

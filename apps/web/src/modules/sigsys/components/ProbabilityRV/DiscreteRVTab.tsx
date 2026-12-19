@@ -598,6 +598,7 @@ export default function DiscreteRVTab() {
                   </div>
                   <input
                     type="range"
+                    data-ai="probability"
                     min="0"
                     max="1"
                     step="0.05"
@@ -629,6 +630,7 @@ export default function DiscreteRVTab() {
                     </div>
                     <input
                       type="range"
+                      data-ai="trials"
                       min="1"
                       max="40"
                       step="1"
@@ -656,6 +658,7 @@ export default function DiscreteRVTab() {
                     </div>
                     <input
                       type="range"
+                      data-ai="success probability"
                       min="0.01"
                       max="0.99"
                       step="0.01"
@@ -687,6 +690,7 @@ export default function DiscreteRVTab() {
                   </div>
                   <input
                     type="range"
+                    data-ai="rate"
                     min="0.5"
                     max="20"
                     step="0.5"
@@ -717,6 +721,7 @@ export default function DiscreteRVTab() {
                   </div>
                   <input
                     type="range"
+                    data-ai="probability"
                     min="0.05"
                     max="0.9"
                     step="0.05"
@@ -748,6 +753,7 @@ export default function DiscreteRVTab() {
                     </div>
                     <input
                       type="range"
+                      data-ai="lower bound"
                       min="0"
                       max="10"
                       step="1"
@@ -770,6 +776,7 @@ export default function DiscreteRVTab() {
                     </div>
                     <input
                       type="range"
+                      data-ai="upper bound"
                       min={params.uniformA}
                       max={params.uniformA + 15}
                       step="1"

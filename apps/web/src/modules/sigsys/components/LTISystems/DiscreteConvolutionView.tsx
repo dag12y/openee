@@ -413,6 +413,7 @@ export default function DiscreteConvolutionView({
               </div>
               <input
                 type="range"
+                data-ai="input amplitude"
                 min={-4}
                 max={4}
                 step={1}
@@ -433,6 +434,7 @@ export default function DiscreteConvolutionView({
               </div>
               <input
                 type="range"
+                data-ai="input shift"
                 min={-8}
                 max={8}
                 step={1}
@@ -454,6 +456,7 @@ export default function DiscreteConvolutionView({
                 </div>
                 <input
                   type="range"
+                  data-ai="input length"
                   min={2}
                   max={11}
                   step={1}
@@ -476,6 +479,7 @@ export default function DiscreteConvolutionView({
                 </div>
                 <input
                   type="range"
+                  data-ai="input frequency"
                   min={0.2}
                   max={2.4}
                   step={0.1}
@@ -591,6 +595,7 @@ export default function DiscreteConvolutionView({
               </div>
               <input
                 type="range"
+                data-ai="response amplitude"
                 min={-4}
                 max={4}
                 step={1}
@@ -611,6 +616,7 @@ export default function DiscreteConvolutionView({
               </div>
               <input
                 type="range"
+                data-ai="response shift"
                 min={-8}
                 max={8}
                 step={1}
@@ -632,6 +638,7 @@ export default function DiscreteConvolutionView({
                 </div>
                 <input
                   type="range"
+                  data-ai="response length"
                   min={2}
                   max={11}
                   step={1}
@@ -654,6 +661,7 @@ export default function DiscreteConvolutionView({
                 </div>
                 <input
                   type="range"
+                  data-ai="decay rate"
                   min={0.1}
                   max={1.5}
                   step={0.05}
@@ -676,6 +684,7 @@ export default function DiscreteConvolutionView({
                 </div>
                 <input
                   type="range"
+                  data-ai="response frequency"
                   min={0.2}
                   max={2.4}
                   step={0.1}

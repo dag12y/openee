@@ -274,6 +274,7 @@ export default function FourierSeriesWorkbench({
             </div>
             <input
               type="range"
+              data-ai="period" data-unit="s"
               min="0.5"
               max="6.0"
               step="0.1"
@@ -531,6 +532,7 @@ export default function FourierSeriesWorkbench({
           </div>
           <input
             type="range"
+            data-ai="harmonics"
             min="1"
             max="40"
             step="1"

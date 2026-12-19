@@ -1205,6 +1205,7 @@ export const NoisePerformanceWorkbench: React.FC<NoisePerformanceWorkbenchProps>
                 </div>
                 <input
                   type="range"
+                  data-ai="carrier frequency" data-unit="kHz"
                   min="530"
                   max="1700"
                   step="10"
@@ -1224,6 +1225,7 @@ export const NoisePerformanceWorkbench: React.FC<NoisePerformanceWorkbenchProps>
                 </div>
                 <input
                   type="range"
+                  data-ai="local oscillator frequency" data-unit="kHz"
                   min="900"
                   max="2400"
                   step="5"
@@ -1243,6 +1245,7 @@ export const NoisePerformanceWorkbench: React.FC<NoisePerformanceWorkbenchProps>
                 </div>
                 <input
                   type="range"
+                  data-ai="intermediate frequency" data-unit="kHz"
                   min="250"
                   max="600"
                   step="5"
@@ -1262,6 +1265,7 @@ export const NoisePerformanceWorkbench: React.FC<NoisePerformanceWorkbenchProps>
                 </div>
                 <input
                   type="range"
+                  data-ai="inductance" data-unit="uH"
                   min="20"
                   max="250"
                   step="5"
@@ -1318,6 +1322,7 @@ export const NoisePerformanceWorkbench: React.FC<NoisePerformanceWorkbenchProps>
                 </div>
                 <input
                   type="range"
+                  data-ai="modulation index"
                   min="0.1"
                   max="1.0"
                   step="0.05"
@@ -1337,6 +1342,7 @@ export const NoisePerformanceWorkbench: React.FC<NoisePerformanceWorkbenchProps>
                 </div>
                 <input
                   type="range"
+                  data-ai="frequency deviation" data-unit="kHz"
                   min="1"
                   max="80"
                   step="1"
@@ -1364,6 +1370,7 @@ export const NoisePerformanceWorkbench: React.FC<NoisePerformanceWorkbenchProps>
               </div>
               <input
                 type="range"
+                data-ai="received power" data-unit="dBm"
                 min="-55"
                 max="10"
                 step="0.5"
@@ -1383,6 +1390,7 @@ export const NoisePerformanceWorkbench: React.FC<NoisePerformanceWorkbenchProps>
               </div>
               <input
                 type="range"
+                data-ai="noise density" data-unit="pW/Hz"
                 min="0.2"
                 max="20"
                 step="0.2"
@@ -1403,6 +1411,7 @@ export const NoisePerformanceWorkbench: React.FC<NoisePerformanceWorkbenchProps>
                 </div>
                 <input
                   type="range"
+                  data-ai="attenuation"
                   min="0.1"
                   max="1.0"
                   step="0.05"
@@ -1423,6 +1432,7 @@ export const NoisePerformanceWorkbench: React.FC<NoisePerformanceWorkbenchProps>
               </div>
               <input
                 type="range"
+                data-ai="message bandwidth" data-unit="kHz"
                 min="1"
                 max="20"
                 step="0.5"
@@ -1442,6 +1452,7 @@ export const NoisePerformanceWorkbench: React.FC<NoisePerformanceWorkbenchProps>
               </div>
               <input
                 type="range"
+                data-ai="filter bandwidth" data-unit="kHz"
                 min="1"
                 max="200"
                 step="1"
@@ -1462,6 +1473,7 @@ export const NoisePerformanceWorkbench: React.FC<NoisePerformanceWorkbenchProps>
                 </div>
                 <input
                   type="range"
+                  data-ai="message frequency" data-unit="Hz"
                   min="500"
                   max="4000"
                   step="250"

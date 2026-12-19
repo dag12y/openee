@@ -6,23 +6,10 @@ import {
 } from '../state';
 import { clarify, limits, setNumber, type Field } from './numbers';
 
-export interface Prediction { label: string; confidence: number }
+import { modelInput, splitCommand, type Prediction, type CommandTarget } from '../../../ai/commands';
+export { modelInput, splitCommand, type Prediction } from '../../../ai/commands';
+
 type Context = { field: Field | null; snapshot: CommWorldSnapshot };
-
-export function splitCommand(text: string) {
-  if (text.length > 300) return clarify();
-  const clauses = text.toLowerCase().replace(/\s+/g, ' ').trim()
-    .replace(/distance and terrain shadowing/g, 'terrain shadowing')
-    .replace(/([a-z])\.(?=\s)/g, '$1,')
-    .split(/\s*(?:[,;]\s*(?:and\s+)?(?:then\s+)?|\b(?:and then|and|then)\b)\s*/)
-    .map(c => c.trim().replace(/[.!?]$/, '').trim());
-  if (clauses.length > 6 || clauses.some(c => !c || c.length > 120)) return clarify();
-  return clauses;
-}
-
-export function modelInput(clause: string) {
-  return clause.replace(/[-+]?(?:\d*\.\d+|\d+)/g, ' value ').trim().replaceAll('  ', ' ');
-}
 
 // Ground the proposed target in the original clause. Unconsumed words, qualifiers,
 // negations and extra quantities must never be silently lost by classification.
@@ -157,7 +144,17 @@ export function plan(before: CommWorldSnapshot, clauses: string[], predictions: 
   return { undo: false, next, field: numericTargets.size === 1 ? field : null, message: summary[0]!.toUpperCase() + summary.slice(1) + '.' } as const;
 }
 
-export class CommandSession {
+export class CommandSession implements CommandTarget {
+  suggestions() {
+    return ['Show me overmodulation', 'Follow the car', 'Set FM deviation to 3 kHz and increase channel noise'];
+  }
+
+  prepare(text: string) {
+    const before = commWorldStore.getState();
+    const clauses = splitCommand(text);
+    return { inputs: clauses.map(modelInput), apply: (predictions: Prediction[]) => this.apply(before, clauses, predictions) };
+  }
+
   private current: Context | null = null;
   private history: Context[] = [];
 

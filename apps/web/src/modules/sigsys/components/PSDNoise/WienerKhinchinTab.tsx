@@ -190,6 +190,7 @@ export default function WienerKhinchinTab({ resetCount = 0 }: Props) {
               </div>
               <input
                 type="range"
+                data-ai="variance"
                 min="0.5"
                 max="4.0"
                 step="0.1"
@@ -215,6 +216,8 @@ export default function WienerKhinchinTab({ resetCount = 0 }: Props) {
                 min="0.5"
                 max="3.5"
                 step="0.1"
+                data-ai={modelType === 'bandlimited' ? 'bandwidth' : 'decay rate'}
+                data-unit={modelType === 'bandlimited' ? 'Hz' : '1/s'}
                 value={paramA}
                 onChange={(e) => setParamA(parseFloat(e.target.value))}
                 className="studio-slider"
@@ -236,6 +239,7 @@ export default function WienerKhinchinTab({ resetCount = 0 }: Props) {
               </div>
               <input
                 type="range"
+                data-ai="carrier frequency" data-unit="Hz"
                 min="1.0"
                 max="5.0"
                 step="0.2"

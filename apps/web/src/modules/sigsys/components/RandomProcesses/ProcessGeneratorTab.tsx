@@ -626,6 +626,7 @@ export default function ProcessGeneratorTab({
             </label>
             <input
               type="range"
+              data-ai="ensemble size"
               min={5}
               max={60}
               step={5}
@@ -641,6 +642,7 @@ export default function ProcessGeneratorTab({
             </label>
             <input
               type="range"
+              data-ai="duration" data-unit="s"
               min={2}
               max={15}
               step={1}
@@ -658,6 +660,7 @@ export default function ProcessGeneratorTab({
                 </label>
                 <input
                   type="range"
+                  data-ai="frequency" data-unit="Hz"
                   min={0.2}
                   max={4}
                   step={0.1}
@@ -673,6 +676,7 @@ export default function ProcessGeneratorTab({
                 </label>
                 <input
                   type="range"
+                  data-ai="amplitude"
                   min={0.5}
                   max={5}
                   step={0.5}
@@ -692,6 +696,7 @@ export default function ProcessGeneratorTab({
                 </label>
                 <input
                   type="range"
+                  data-ai="length scale"
                   min={0.2}
                   max={3.0}
                   step={0.1}
@@ -706,6 +711,7 @@ export default function ProcessGeneratorTab({
                 </label>
                 <input
                   type="range"
+                  data-ai="variance"
                   min={0.2}
                   max={4.0}
                   step={0.2}
@@ -725,6 +731,7 @@ export default function ProcessGeneratorTab({
                 </label>
                 <input
                   type="range"
+                  data-ai="drift"
                   min={-1.5}
                   max={1.5}
                   step={0.1}
@@ -739,6 +746,7 @@ export default function ProcessGeneratorTab({
                 </label>
                 <input
                   type="range"
+                  data-ai="diffusion"
                   min={0.2}
                   max={2.5}
                   step={0.1}
@@ -758,6 +766,7 @@ export default function ProcessGeneratorTab({
                 </label>
                 <input
                   type="range"
+                  data-ai="rate"
                   min={1}
                   max={20}
                   step={1}
@@ -772,6 +781,7 @@ export default function ProcessGeneratorTab({
                 </label>
                 <input
                   type="range"
+                  data-ai="decay rate"
                   min={0.1}
                   max={2.0}
                   step={0.1}
@@ -791,6 +801,7 @@ export default function ProcessGeneratorTab({
                 </label>
                 <input
                   type="range"
+                  data-ai="transition probability 01"
                   min={0.05}
                   max={0.95}
                   step={0.05}
@@ -805,6 +816,7 @@ export default function ProcessGeneratorTab({
                 </label>
                 <input
                   type="range"
+                  data-ai="transition probability 10"
                   min={0.05}
                   max={0.95}
                   step={0.05}
@@ -839,6 +851,7 @@ export default function ProcessGeneratorTab({
                 </label>
                 <input
                   type="range"
+                  data-ai="coefficient"
                   min={-0.95}
                   max={0.95}
                   step={0.05}

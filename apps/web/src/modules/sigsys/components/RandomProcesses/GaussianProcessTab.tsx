@@ -207,7 +207,7 @@ export default function GaussianProcessTab({ data, processType, params, setProce
               min={-2}
               max={2}
               step={0.1}
-              value={c1}
+              data-ai="weight 1" value={c1}
               onChange={(e) => setC1(Number(e.target.value))}
               className="studio-slider w-full cursor-pointer"
             />
@@ -234,7 +234,7 @@ export default function GaussianProcessTab({ data, processType, params, setProce
               min={-2}
               max={2}
               step={0.1}
-              value={c2}
+              data-ai="weight 2" value={c2}
               onChange={(e) => setC2(Number(e.target.value))}
               className="studio-slider w-full cursor-pointer"
             />
@@ -261,7 +261,7 @@ export default function GaussianProcessTab({ data, processType, params, setProce
               min={-2}
               max={2}
               step={0.1}
-              value={c3}
+              data-ai="weight 3" value={c3}
               onChange={(e) => setC3(Number(e.target.value))}
               className="studio-slider w-full cursor-pointer"
             />

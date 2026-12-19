@@ -1454,6 +1454,7 @@ const CircuitComponentEditor: React.FC<{
         <div className="flex items-center gap-2.5">
           <input
             type="range"
+            data-ai={spec.name.toLowerCase()} data-unit={spec.unit}
             min={spec.min}
             max={spec.max}
             step={spec.step}

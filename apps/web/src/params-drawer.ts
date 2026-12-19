@@ -129,7 +129,7 @@ function updateRangeFill(rangeEl: HTMLInputElement): void {
   rangeEl.style.setProperty("--range-pct", `${pct.toFixed(2)}%`);
 }
 
-function setNativeValue(el: SourceElement, value: string | boolean): void {
+export function setNativeValue(el: SourceElement, value: string | boolean): void {
   const tracker = (el as unknown as { _valueTracker?: { setValue: (v: string) => void } })._valueTracker;
   if (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio")) {
     const prevChecked = String(el.checked);

@@ -35,7 +35,7 @@ try {
     await page.evaluate(() => document.body.replaceChildren());
     const rows = await page.evaluate(async ({cases, cpu, softwareGPU}) => {
       const path = '/src/modules/commworld/';
-      const { modelRoot } = await import(path + 'ai/release.ts');
+      const { modelRoot } = await import('/src/ai/release.ts');
       if (!modelRoot) throw new Error('No model configured. A real export is required.');
       const { commWorldStore } = await import(path + 'state.ts');
       const { CommandSession, splitCommand, modelInput } = await import(path + 'ai/controller.ts');

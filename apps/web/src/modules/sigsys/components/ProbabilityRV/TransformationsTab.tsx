@@ -617,6 +617,7 @@ export default function TransformationsTab({
                   </div>
                   <input
                     type="range"
+                    data-ai="scale"
                     min="-4"
                     max="4"
                     step="0.5"
@@ -638,6 +639,7 @@ export default function TransformationsTab({
                   </div>
                   <input
                     type="range"
+                    data-ai="offset"
                     min="-4"
                     max="4"
                     step="0.5"
@@ -662,6 +664,7 @@ export default function TransformationsTab({
               </div>
               <input
                 type="range"
+                data-ai="sample size"
                 min="500"
                 max="10000"
                 step="500"
@@ -689,6 +692,7 @@ export default function TransformationsTab({
               </div>
               <input
                 type="range"
+                data-ai="bins"
                 min="16"
                 max="50"
                 step="2"

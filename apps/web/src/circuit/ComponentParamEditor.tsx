@@ -278,7 +278,7 @@ export function ComponentParamEditor({
   };
 
   return (
-    <div className="cs-inspector-fields">
+    <div className="cs-inspector-fields" data-component-id={component.id}>
       <label className="cs-field-row">
         <span>Label</span>
         <input
@@ -316,6 +316,7 @@ export function ComponentParamEditor({
             <span>DC Voltage: {(p.voltage ?? 9).toFixed(2)} V</span>
             <input
               type="range"
+              data-ai="dc voltage" data-unit="V"
               min={-24}
               max={24}
               step={0.5}
@@ -349,9 +350,10 @@ export function ComponentParamEditor({
             <span>Peak Amplitude: {(p.voltage ?? 10).toFixed(2)} V</span>
             <input
               type="range"
+              data-ai="peak amplitude" data-unit="V"
               min={0.05}
               max={24}
-              step={0.1}
+              step={0.05}
               value={p.voltage ?? 10}
               onChange={e => onPatchParams({ voltage: Number(e.target.value) }, 75)}
             />
@@ -363,6 +365,7 @@ export function ComponentParamEditor({
               min={1}
               max={1000000}
               step={50}
+              data-ai="frequency" data-unit="Hz"
               value={p.frequency ?? 100}
               onChange={e => onPatchParams({ frequency: Math.max(0.5, Number(e.target.value) || 100) }, 100)}
             />
@@ -371,6 +374,7 @@ export function ComponentParamEditor({
             <span>Phase: {(p.phase ?? 0).toFixed(0)}°</span>
             <input
               type="range"
+              data-ai="phase" data-unit="°"
               min={-180}
               max={180}
               step={5}
@@ -440,6 +444,7 @@ export function ComponentParamEditor({
               min={1}
               max={1000000}
               step={50}
+              data-ai="frequency" data-unit="Hz"
               value={p.frequency ?? 500}
               onChange={e => onPatchParams({ frequency: Math.max(1, Number(e.target.value) || 500) }, 90)}
             />
@@ -448,6 +453,7 @@ export function ComponentParamEditor({
             <span>Duty Cycle: {Math.round((p.dutyCycle ?? 0.5) * 100)}%</span>
             <input
               type="range"
+              data-ai="duty cycle"
               min={0.05}
               max={0.95}
               step={0.05}
@@ -486,6 +492,7 @@ export function ComponentParamEditor({
           <label className="cs-field-row">
             <span>Carrier Amp A_c (V)</span>
             <input
+              data-ai="carrier amplitude" data-unit="V"
               type="number"
               min={0.05}
               max={24}
@@ -501,6 +508,7 @@ export function ComponentParamEditor({
               min={50}
               max={500000}
               step={500}
+              data-ai="carrier frequency" data-unit="Hz"
               value={p.frequency ?? 10000}
               onChange={e => onPatchParams({ frequency: Math.max(10, Number(e.target.value) || 10000) }, 90)}
             />
@@ -512,6 +520,7 @@ export function ComponentParamEditor({
               min={1}
               max={50000}
               step={50}
+              data-ai="message frequency" data-unit="Hz"
               value={p.modFrequency ?? 500}
               onChange={e => onPatchParams({ modFrequency: Math.max(1, Number(e.target.value) || 500) }, 90)}
             />
@@ -526,6 +535,7 @@ export function ComponentParamEditor({
             </span>
             <input
               type="range"
+              data-ai="modulation index"
               min={0}
               max={(p.modType ?? "am") === "fm" || (p.modType ?? "am") === "pm" ? 8 : 1.5}
               step={0.05}
@@ -581,6 +591,7 @@ export function ComponentParamEditor({
             <span>Sensitivity Amp: {(p.voltage ?? 1.5).toFixed(2)} Vpk</span>
             <input
               type="range"
+              data-ai="amplitude" data-unit="V"
               min={0.1}
               max={5}
               step={0.1}
@@ -1202,6 +1213,7 @@ export function ComponentParamEditor({
             <span>RMS Amplitude: {(p.noiseRms ?? 0.5).toFixed(2)} Vrms</span>
             <input
               type="range"
+              data-ai="noise level" data-unit="V"
               min={0.01}
               max={10}
               step={0.05}
@@ -1233,6 +1245,7 @@ export function ComponentParamEditor({
               <span>1/f Exponent α: {(p.noiseAlpha ?? 1.0).toFixed(2)}</span>
               <input
                 type="range"
+                data-ai="noise exponent"
                 min={0.2}
                 max={2.0}
                 step={0.1}
@@ -1273,6 +1286,7 @@ export function ComponentParamEditor({
               min={0.1}
               max={10000000}
               step={10}
+              data-ai="resistance" data-unit="Ω"
               value={p.resistance ?? 1000}
               onChange={e => onPatchParams({ resistance: Math.max(0.1, Number(e.target.value) || 1) }, 100)}
             />
@@ -1323,6 +1337,7 @@ export function ComponentParamEditor({
           <label className="cs-field-stack">
             <span>Capacitance: {formatEngineering(p.capacitance ?? 1e-6, "F", 2)}</span>
             <input
+              data-ai="capacitance" data-unit="µF"
               type="number"
               min={0.0001}
               max={100000}
@@ -1380,6 +1395,7 @@ export function ComponentParamEditor({
           <label className="cs-field-stack">
             <span>Inductance: {formatEngineering(p.inductance ?? 0.1, "H", 2)}</span>
             <input
+              data-ai="inductance" data-unit="mH"
               type="number"
               min={0.01}
               max={50000}
@@ -1589,6 +1605,7 @@ export function ComponentParamEditor({
             <span>Wiper Position: {Math.round((p.wiper ?? 0.5) * 100)}%</span>
             <input
               type="range"
+              data-ai="wiper"
               min={0.02}
               max={0.98}
               step={0.01}
@@ -1818,6 +1835,7 @@ export function ComponentParamEditor({
             <span>Supply Rails: ±{(p.railVoltage ?? 15).toFixed(0)} V</span>
             <input
               type="range"
+              data-ai="rail voltage" data-unit="V"
               min={3}
               max={24}
               step={1}
@@ -1892,6 +1910,7 @@ export function ComponentParamEditor({
             <span>Turns Ratio (Ns/Np): {(p.turnsRatio ?? 1).toFixed(2)}</span>
             <input
               type="range"
+              data-ai="turns ratio"
               min={0.2}
               max={5}
               step={0.1}
@@ -1903,6 +1922,7 @@ export function ComponentParamEditor({
             <span>Coupling (k): {(p.coupling ?? 0.999).toFixed(3)}</span>
             <input
               type="range"
+              data-ai="coupling"
               min={0.5}
               max={0.9999}
               step={0.005}

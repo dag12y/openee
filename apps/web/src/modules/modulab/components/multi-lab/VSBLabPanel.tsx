@@ -147,6 +147,7 @@ export const VSBLabPanel: React.FC = () => {
             </div>
             <input
               type="range"
+              data-ai="vestige bandwidth" data-unit="Hz"
               min={150}
               max={2000}
               step={50}
@@ -165,6 +166,7 @@ export const VSBLabPanel: React.FC = () => {
             </div>
             <input
               type="range"
+              data-ai="filter order"
               min={64}
               max={256}
               step={16}
@@ -285,6 +287,7 @@ export const VSBLabPanel: React.FC = () => {
             </div>
             <input
               type="range"
+              data-ai="phase error" data-unit="°"
               min={-90}
               max={90}
               step={5}
@@ -301,6 +304,7 @@ export const VSBLabPanel: React.FC = () => {
             </div>
             <input
               type="range"
+              data-ai="frequency offset" data-unit="Hz"
               min={-50}
               max={50}
               step={2}
@@ -317,6 +321,7 @@ export const VSBLabPanel: React.FC = () => {
             </div>
             <input
               type="range"
+              data-ai="receiver cutoff" data-unit="Hz"
               min={500}
               max={5000}
               step={100}

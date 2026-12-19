@@ -164,6 +164,7 @@ export default function LTIStochasticFilteringTab({ resetCount = 0 }: Props) {
               </div>
               <input
                 type="range"
+                data-ai="cutoff frequency" data-unit="Hz"
                 min="0.5"
                 max="5.0"
                 step="0.1"
@@ -186,6 +187,7 @@ export default function LTIStochasticFilteringTab({ resetCount = 0 }: Props) {
               </div>
               <input
                 type="range"
+                data-ai="noise density" data-unit="W/Hz"
                 min="0.2"
                 max="3.0"
                 step="0.1"
@@ -208,6 +210,7 @@ export default function LTIStochasticFilteringTab({ resetCount = 0 }: Props) {
               </div>
               <input
                 type="range"
+                data-ai="quality factor"
                 min="1.0"
                 max="10.0"
                 step="0.5"

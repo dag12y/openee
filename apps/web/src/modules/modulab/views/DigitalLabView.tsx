@@ -303,6 +303,7 @@ export const DigitalLabView: React.FC<DigitalLabProps> = ({ initialScheme = 'BPS
               </div>
               <input
                 type="range"
+                data-ai="symbol rate" data-unit="baud"
                 min="500"
                 max="2500"
                 step="250"
@@ -320,6 +321,7 @@ export const DigitalLabView: React.FC<DigitalLabProps> = ({ initialScheme = 'BPS
               </div>
               <input
                 type="range"
+                data-ai="carrier frequency" data-unit="Hz"
                 min="5000"
                 max="20000"
                 step="1000"
@@ -339,6 +341,7 @@ export const DigitalLabView: React.FC<DigitalLabProps> = ({ initialScheme = 'BPS
                   </div>
                   <input
                     type="range"
+                    data-ai="mark frequency" data-unit="Hz"
                     min="10000"
                     max="18000"
                     step="500"
@@ -354,6 +357,7 @@ export const DigitalLabView: React.FC<DigitalLabProps> = ({ initialScheme = 'BPS
                   </div>
                   <input
                     type="range"
+                    data-ai="space frequency" data-unit="Hz"
                     min="4000"
                     max="9000"
                     step="500"
@@ -373,6 +377,7 @@ export const DigitalLabView: React.FC<DigitalLabProps> = ({ initialScheme = 'BPS
               </div>
               <input
                 type="range"
+                data-ai="snr" data-unit="dB"
                 min="0"
                 max="35"
                 step="1"

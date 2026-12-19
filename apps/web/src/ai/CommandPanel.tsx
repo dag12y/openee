@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, Sparkles, Undo2, X } from 'lucide-react';
-import { commWorldStore } from '../state';
-import { CommandSession, modelInput, splitCommand } from './controller';
+import type { CommandTarget } from './commands';
 import { modelRoot } from './release';
 
-const examples = ['Show me overmodulation', 'Follow the car', 'Set FM deviation to 3 kHz and increase channel noise'];
-const initialStatus = 'First use downloads ~67 MB';
+const initialStatus = 'Local model · ~67 MB on first use';
 const button = 'cursor-pointer rounded-md border border-[var(--border)] bg-[var(--raised)] px-2 py-1.5 text-left hover:border-[var(--action)] disabled:opacity-50';
 
-export function CommandPanel({ onChange, coverage }: { onChange: () => void; coverage: boolean }) {
-  const session = useRef(new CommandSession());
+export function CommandPanel({ target, onChange, coverage, lab }: {
+  target: CommandTarget;
+  onChange?: () => void;
+  coverage?: boolean;
+  lab?: string;
+}) {
+  const [examples, setExamples] = useState<string[]>([]);
   const worker = useRef<Worker | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -19,6 +22,14 @@ export function CommandPanel({ onChange, coverage }: { onChange: () => void; cov
   const [status, setStatus] = useState(initialStatus);
   const [log, setLog] = useState<{ command: string; reply: string; error: boolean }[]>([]);
   useEffect(() => () => worker.current?.terminate(), []);
+
+  useEffect(() => {
+    if (!open) return;
+    return target.watchSuggestions?.(() => {
+      const next = target.suggestions();
+      setExamples(prev => prev.join() === next.join() ? prev : next);
+    });
+  }, [open, target]);
 
   function close() {
     setOpen(false);
@@ -38,21 +49,24 @@ export function CommandPanel({ onChange, coverage }: { onChange: () => void; cov
     setBusy(false);
     if (!error) {
       setValue('');
-      onChange();
+      onChange?.();
+      setExamples(target.suggestions());
     }
     input.current?.focus();
   }
 
   function run(command: string, undo = false) {
     if (busy || !command.trim()) return;
+    let starting = false;
     try {
-      if (undo) return record(command, session.current.undo());
-      const before = commWorldStore.getState();
-      const clauses = splitCommand(command);
+      if (undo) return record(command, target.undo());
+      const request = target.prepare(command);
+      if (!request.inputs.length) return record(command, request.apply([]));
       if (!window.Worker || !window.WebAssembly) throw new Error('Browser inference is unavailable. Use manual controls.');
+      starting = true;
       setBusy(true);
       setStatus('Starting local inference…');
-      const client = worker.current ??= new Worker(new URL('../../../ai/classifier.worker.ts', import.meta.url), { type: 'module' });
+      const client = worker.current ??= new Worker(new URL('./classifier.worker.ts', import.meta.url), { type: 'module' });
       const fail = (message: string) => {
         if (client !== worker.current) return;
         cancel();
@@ -69,21 +83,21 @@ export function CommandPanel({ onChange, coverage }: { onChange: () => void; cov
         }
         setStatus(`Ready · ${data.backend} · ${Math.round(data.elapsed)} ms`);
         try {
-          record(command, session.current.apply(before, clauses, data.predictions));
+          record(command, request.apply(data.predictions));
         } catch (error) {
           record(command, error, true);
         }
       };
-      client.postMessage({ root: modelRoot, inputs: clauses.map(modelInput) });
+      client.postMessage({ root: modelRoot, inputs: request.inputs });
     } catch (error) {
-      if (!undo && worker.current) cancel();
+      if (starting) cancel();
       record(command, error, true);
     }
   }
 
   return (
-    <div className={`absolute left-3 z-40 text-xs text-[var(--ink)] ${coverage ? "top-[126px]" : "top-[74px]"}`}>
-      <button type="button" ref={trigger} aria-expanded={open} aria-controls="openee-commands" onClick={() => setOpen(!open)}
+    <div className={lab ? "fixed bottom-3 left-3 z-[100] flex flex-col-reverse items-start gap-2 text-xs text-[var(--ink)]" : `absolute left-3 z-40 text-xs text-[var(--ink)] ${coverage ? "top-[126px]" : "top-[74px]"}`}>
+      <button type="button" ref={trigger} aria-expanded={open} aria-controls="openee-commands" onClick={() => { setExamples(target.suggestions()); setOpen(!open); }}
         className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--panel)] px-3 py-2 font-semibold shadow-sm cursor-pointer">
         <Sparkles size={14} className="text-[var(--action)]" /> OpenEE AI
       </button>
@@ -91,6 +105,7 @@ export function CommandPanel({ onChange, coverage }: { onChange: () => void; cov
         <section id="openee-commands" aria-label="Simulation commands" onKeyDown={e => {
           if (e.key === 'Escape') { e.stopPropagation(); close(); }
         }} className="mt-1.5 flex max-h-[calc(100dvh-184px)] w-[min(370px,calc(100vw-24px))] flex-col gap-3 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--panel)] p-3 shadow-lg select-text">
+          {lab && <strong className="text-sm">{lab}</strong>}
           <div className="flex items-center gap-2">
             <span role="status" className="grow text-[var(--muted)]">{status}</span>
             <button type="button" disabled={busy || !log.length} className={button} onClick={() => run('Undo', true)}>
@@ -101,7 +116,7 @@ export function CommandPanel({ onChange, coverage }: { onChange: () => void; cov
           <form className="flex gap-2" onSubmit={e => { e.preventDefault(); run(value); }}>
             <input autoFocus ref={input} aria-label="Simulation command" readOnly={busy} maxLength={300} autoComplete="off"
               className="min-w-0 grow rounded-md border border-[var(--border)] bg-[var(--page)] px-2.5 py-2 text-sm"
-              value={value} onChange={e => setValue(e.target.value)} placeholder="Set carrier to 12 kHz" />
+              value={value} onChange={e => setValue(e.target.value)} placeholder={lab ? examples[0] ?? "Change a simulation parameter" : "Set carrier to 12 kHz"} />
             {busy ? <button className={button} type="button" onClick={cancel}>Cancel</button> :
               <button type="submit" aria-label="Apply command" disabled={!value.trim()}
                 className="rounded-md bg-[var(--action)] px-3 text-[var(--on-action)] disabled:opacity-50 cursor-pointer"><ArrowUp size={16} /></button>}
@@ -116,6 +131,7 @@ export function CommandPanel({ onChange, coverage }: { onChange: () => void; cov
             ))}
           </div>
           <div className="flex flex-wrap gap-1.5">
+            {!examples.length && <span>Open a parameter tab or select a circuit component with editable sliders.</span>}
             {examples.map(example => <button key={example} type="button" className={button} disabled={busy}
               onClick={() => { setValue(example); input.current?.focus(); }}>{example}</button>)}
           </div>

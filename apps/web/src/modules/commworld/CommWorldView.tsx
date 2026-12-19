@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CommandPanel } from './ai/CommandPanel';
+import { CommandPanel } from '../../ai/CommandPanel';
+import { CommandSession } from './ai/controller';
 import {
   Camera,
   ChevronDown,
@@ -119,6 +120,7 @@ function fmtFreq(hz: number): string {
 }
 
 export const CommWorldView: React.FC = () => {
+  const [commands] = useState(() => new CommandSession());
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<CommWorldController | null>(null);
   const audioPlayerRef = useRef<CommAudioPlayer | null>(null);
@@ -565,7 +567,7 @@ export const CommWorldView: React.FC = () => {
         )}
       </div>
 
-      <CommandPanel coverage={snap.layers.coverageMap && !snap.xrayMode} onChange={() => setProbe(null)} />
+      <CommandPanel target={commands} coverage={snap.layers.coverageMap && !snap.xrayMode} onChange={() => setProbe(null)} />
 
       {/* Top-Right Minimap & Layers/Quality Control */}
       <div className="absolute top-3 right-3 z-20 flex flex-col items-end gap-1.5 pointer-events-auto">

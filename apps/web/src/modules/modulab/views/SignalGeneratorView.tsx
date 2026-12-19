@@ -154,6 +154,7 @@ export const SignalGeneratorView: React.FC = () => {
               </div>
               <input
                 type="range"
+                data-ai="message amplitude" data-unit="V"
                 min="0.1"
                 max="10"
                 step="0.1"
@@ -171,6 +172,7 @@ export const SignalGeneratorView: React.FC = () => {
               </div>
               <input
                 type="range"
+                data-ai="message frequency" data-unit="Hz"
                 min="100"
                 max="5000"
                 step="50"
@@ -188,6 +190,7 @@ export const SignalGeneratorView: React.FC = () => {
               </div>
               <input
                 type="range"
+                data-ai="message phase" data-unit="°"
                 min="0"
                 max="360"
                 step="15"
@@ -205,6 +208,7 @@ export const SignalGeneratorView: React.FC = () => {
               </div>
               <input
                 type="range"
+                data-ai="dc offset" data-unit="V"
                 min="-5"
                 max="5"
                 step="0.5"
@@ -232,6 +236,7 @@ export const SignalGeneratorView: React.FC = () => {
               </div>
               <input
                 type="range"
+                data-ai="carrier amplitude" data-unit="V"
                 min="0.5"
                 max="10"
                 step="0.5"
@@ -249,6 +254,7 @@ export const SignalGeneratorView: React.FC = () => {
               </div>
               <input
                 type="range"
+                data-ai="carrier frequency" data-unit="Hz"
                 min="5000"
                 max="30000"
                 step="500"
@@ -266,6 +272,7 @@ export const SignalGeneratorView: React.FC = () => {
               </div>
               <input
                 type="range"
+                data-ai="carrier phase" data-unit="°"
                 min="0"
                 max="360"
                 step="15"

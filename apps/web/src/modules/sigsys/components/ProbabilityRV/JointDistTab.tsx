@@ -369,6 +369,7 @@ export default function JointDistTab({
               </div>
               <input
                 type="range"
+                data-ai="correlation"
                 min="-0.95"
                 max="0.95"
                 step="0.05"
@@ -397,6 +398,7 @@ export default function JointDistTab({
                 </div>
                 <input
                   type="range"
+                  data-ai="x deviation"
                   min="0.5"
                   max="2.5"
                   step="0.1"
@@ -418,6 +420,7 @@ export default function JointDistTab({
                 </div>
                 <input
                   type="range"
+                  data-ai="y deviation"
                   min="0.5"
                   max="2.5"
                   step="0.1"
@@ -441,6 +444,7 @@ export default function JointDistTab({
               </div>
               <input
                 type="range"
+                data-ai="slice"
                 min={params.meanX - 3 * params.stdX}
                 max={params.meanX + 3 * params.stdX}
                 step="0.1"

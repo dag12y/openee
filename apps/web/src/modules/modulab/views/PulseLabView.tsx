@@ -289,6 +289,7 @@ export const PulseLabView: React.FC = () => {
               </div>
               <input
                 type="range"
+                data-ai="sampling frequency" data-unit="Hz"
                 min="400"
                 max="8000"
                 step="100"
@@ -315,6 +316,7 @@ export const PulseLabView: React.FC = () => {
                   </div>
                   <input
                     type="range"
+                    data-ai="bits per sample"
                     min="2"
                     max="8"
                     step="1"
@@ -393,6 +395,7 @@ export const PulseLabView: React.FC = () => {
                   </div>
                   <input
                     type="range"
+                    data-ai="step size" data-unit="V"
                     min="0.05"
                     max="1.0"
                     step="0.05"
@@ -413,6 +416,7 @@ export const PulseLabView: React.FC = () => {
                 </div>
                 <input
                   type="range"
+                  data-ai="message frequency" data-unit="Hz"
                   min="200"
                   max="1500"
                   step="50"
@@ -429,6 +433,7 @@ export const PulseLabView: React.FC = () => {
                 </div>
                 <input
                   type="range"
+                  data-ai="message amplitude" data-unit="V"
                   min="1"
                   max="5"
                   step="0.5"

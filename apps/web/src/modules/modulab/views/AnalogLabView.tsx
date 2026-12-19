@@ -486,6 +486,7 @@ export const AnalogLabView: React.FC<AnalogLabProps> = ({
                   </div>
                   <input
                     type="range"
+                    data-ai="modulation index"
                     min="0.1"
                     max="1.6"
                     step="0.05"
@@ -523,6 +524,7 @@ export const AnalogLabView: React.FC<AnalogLabProps> = ({
                   </div>
                   <input
                     type="range"
+                    data-ai="phase error" data-unit="°"
                     min="0"
                     max="180"
                     step="5"
@@ -542,6 +544,7 @@ export const AnalogLabView: React.FC<AnalogLabProps> = ({
                   </div>
                   <input
                     type="range"
+                    data-ai="frequency offset" data-unit="Hz"
                     min="0"
                     max="200"
                     step="10"
@@ -596,6 +599,7 @@ export const AnalogLabView: React.FC<AnalogLabProps> = ({
                 </div>
                 <input
                   type="range"
+                  data-ai="vestige ratio"
                   min="0.1"
                   max="0.5"
                   step="0.05"
@@ -616,6 +620,7 @@ export const AnalogLabView: React.FC<AnalogLabProps> = ({
                   </div>
                   <input
                     type="range"
+                    data-ai="frequency deviation" data-unit="Hz"
                     min="200"
                     max="5000"
                     step="100"
@@ -641,6 +646,7 @@ export const AnalogLabView: React.FC<AnalogLabProps> = ({
                   </div>
                   <input
                     type="range"
+                    data-ai="phase sensitivity" data-unit="rad/V"
                     min="0.2"
                     max="3.0"
                     step="0.1"
@@ -661,6 +667,7 @@ export const AnalogLabView: React.FC<AnalogLabProps> = ({
                 </div>
                 <input
                   type="range"
+                  data-ai="carrier frequency" data-unit="Hz"
                   min="5000"
                   max="20000"
                   step="500"
@@ -677,6 +684,7 @@ export const AnalogLabView: React.FC<AnalogLabProps> = ({
                 </div>
                 <input
                   type="range"
+                  data-ai="message frequency" data-unit="Hz"
                   min="200"
                   max="2000"
                   step="100"
@@ -690,10 +698,16 @@ export const AnalogLabView: React.FC<AnalogLabProps> = ({
                 <div>
                   <span className="text-[11px] text-[var(--muted)] block">Carrier Amp (Ac)</span>
                   <span className="font-mono font-bold text-xs text-[var(--ink)]">{Ac.toFixed(1)} V</span>
+                  <input type="range" aria-label="Carrier amplitude" data-ai="carrier amplitude" data-unit="V"
+                    min={0.5} max={10} step={0.5} value={Ac}
+                    onChange={e => setAc(e.target.valueAsNumber)} className="studio-slider w-full cursor-pointer" />
                 </div>
                 <div>
                   <span className="text-[11px] text-[var(--muted)] block">Message Amp (Am)</span>
                   <span className="font-mono font-bold text-xs text-[var(--ink)]">{Am.toFixed(1)} V</span>
+                  <input type="range" aria-label="Message amplitude" data-ai="message amplitude" data-unit="V"
+                    min={0.1} max={10} step={0.1} value={Am}
+                    onChange={e => setAm(e.target.valueAsNumber)} className="studio-slider w-full cursor-pointer" />
                 </div>
               </div>
             </div>

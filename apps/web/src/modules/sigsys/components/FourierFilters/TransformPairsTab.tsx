@@ -440,6 +440,7 @@ export default function TransformPairsTab() {
               </div>
               <input
                 type="range"
+                data-ai="amplitude"
                 min="0.5"
                 max="2.5"
                 step="0.1"
@@ -460,6 +461,7 @@ export default function TransformPairsTab() {
                 </div>
                 <input
                   type="range"
+                  data-ai="pulse width" data-unit="s"
                   min="0.25"
                   max="4.0"
                   step="0.05"
@@ -485,6 +487,7 @@ export default function TransformPairsTab() {
                 </div>
                 <input
                   type="range"
+                  data-ai="sigma"
                   min="0.15"
                   max="1.5"
                   step="0.05"
@@ -510,6 +513,7 @@ export default function TransformPairsTab() {
                 </div>
                 <input
                   type="range"
+                  data-ai="decay rate"
                   min="0.3"
                   max="5.0"
                   step="0.1"
@@ -537,6 +541,7 @@ export default function TransformPairsTab() {
                 </div>
                 <input
                   type="range"
+                  data-ai="impulse width"
                   min="0"
                   max="0.5"
                   step="0.02"
@@ -588,6 +593,7 @@ export default function TransformPairsTab() {
                   </div>
                   <input
                     type="range"
+                    data-ai="frequency" data-unit="Hz"
                     min="0.5"
                     max="5.0"
                     step="0.25"

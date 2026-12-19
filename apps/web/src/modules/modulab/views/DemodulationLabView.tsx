@@ -230,6 +230,7 @@ export const DemodulationLabView: React.FC = () => {
                   </div>
                   <input
                     type="range"
+                    data-ai="phase error" data-unit="°"
                     min="0"
                     max="180"
                     step="5"
@@ -249,6 +250,7 @@ export const DemodulationLabView: React.FC = () => {
                   </div>
                   <input
                     type="range"
+                    data-ai="frequency offset" data-unit="Hz"
                     min="-100"
                     max="100"
                     step="5"
@@ -270,6 +272,7 @@ export const DemodulationLabView: React.FC = () => {
               </div>
               <input
                 type="range"
+                data-ai="filter cutoff" data-unit="Hz"
                 min="500"
                 max="8000"
                 step="250"
@@ -290,6 +293,7 @@ export const DemodulationLabView: React.FC = () => {
               </div>
               <input
                 type="range"
+                data-ai="snr" data-unit="dB"
                 min="5"
                 max="40"
                 step="1"

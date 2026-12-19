@@ -243,6 +243,7 @@ export const DSBSCLabPanel: React.FC = () => {
                   </div>
                   <input
                     type="range"
+                    data-ai="phase error" data-unit="°"
                     min={-180}
                     max={180}
                     step={5}
@@ -277,6 +278,7 @@ export const DSBSCLabPanel: React.FC = () => {
                   </div>
                   <input
                     type="range"
+                    data-ai="frequency offset" data-unit="Hz"
                     min={-25}
                     max={25}
                     step={1}
@@ -295,6 +297,7 @@ export const DSBSCLabPanel: React.FC = () => {
                   </div>
                   <input
                     type="range"
+                    data-ai="receiver cutoff" data-unit="Hz"
                     min={500}
                     max={5000}
                     step={100}
@@ -378,6 +381,7 @@ export const DSBSCLabPanel: React.FC = () => {
                   </div>
                   <input
                     type="range"
+                    data-ai="initial phase" data-unit="°"
                     min={-85}
                     max={85}
                     step={5}
@@ -394,6 +398,7 @@ export const DSBSCLabPanel: React.FC = () => {
                   </div>
                   <input
                     type="range"
+                    data-ai="initial frequency offset" data-unit="Hz"
                     min={-60}
                     max={60}
                     step={5}
@@ -410,6 +415,7 @@ export const DSBSCLabPanel: React.FC = () => {
                   </div>
                   <input
                     type="range"
+                    data-ai="loop gain"
                     min={0.2}
                     max={3.0}
                     step={0.1}
@@ -426,6 +432,7 @@ export const DSBSCLabPanel: React.FC = () => {
                   </div>
                   <input
                     type="range"
+                    data-ai="arm cutoff" data-unit="Hz"
                     min={800}
                     max={5000}
                     step={100}

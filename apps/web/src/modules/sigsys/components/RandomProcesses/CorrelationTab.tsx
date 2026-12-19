@@ -405,6 +405,7 @@ export default function CorrelationTab({
             </label>
             <input
               type="range"
+              data-ai="delay"
               min={0.1}
               max={3.0}
               step={0.1}
@@ -420,6 +421,7 @@ export default function CorrelationTab({
             </label>
             <input
               type="range"
+              data-ai="gain"
               min={0.1}
               max={1.5}
               step={0.05}
@@ -435,6 +437,7 @@ export default function CorrelationTab({
             </label>
             <input
               type="range"
+              data-ai="noise level"
               min={0.05}
               max={0.8}
               step={0.05}

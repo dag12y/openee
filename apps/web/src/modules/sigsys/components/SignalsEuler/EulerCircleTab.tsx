@@ -970,6 +970,7 @@ export default function EulerCircleTab({
             </div>
             <input
               type="range"
+              data-ai="amplitude"
               min="0.2"
               max="1.5"
               step="0.05"
@@ -996,6 +997,7 @@ export default function EulerCircleTab({
             </div>
             <input
               type="range"
+              data-ai="angular speed" data-unit="rad/s"
               min="0.2"
               max="4.0"
               step="0.1"
@@ -1022,6 +1024,7 @@ export default function EulerCircleTab({
             </div>
             <input
               type="range"
+              data-ai="phase offset" data-unit="°"
               min="-180"
               max="180"
               step="5"

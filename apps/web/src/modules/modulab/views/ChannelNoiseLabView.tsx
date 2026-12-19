@@ -155,6 +155,7 @@ export const ChannelNoiseLabView: React.FC = () => {
               </div>
               <input
                 type="range"
+                data-ai="snr" data-unit="dB"
                 min="0"
                 max="35"
                 step="1"
@@ -177,6 +178,7 @@ export const ChannelNoiseLabView: React.FC = () => {
               </div>
               <input
                 type="range"
+                data-ai="attenuation" data-unit="dB"
                 min="0"
                 max="24"
                 step="1"
@@ -198,6 +200,7 @@ export const ChannelNoiseLabView: React.FC = () => {
                   </div>
                   <input
                     type="range"
+                    data-ai="delay" data-unit="samples"
                     min="5"
                     max="60"
                     step="5"
@@ -216,6 +219,7 @@ export const ChannelNoiseLabView: React.FC = () => {
                   </div>
                   <input
                     type="range"
+                    data-ai="multipath gain"
                     min="0.1"
                     max="0.9"
                     step="0.05"
@@ -236,6 +240,7 @@ export const ChannelNoiseLabView: React.FC = () => {
                 </div>
                 <input
                   type="range"
+                  data-ai="frequency offset" data-unit="Hz"
                   min="50"
                   max="1000"
                   step="25"

@@ -1745,6 +1745,7 @@ export const DigitalConversionWorkbench: React.FC<DigitalConversionWorkbenchProp
                 </div>
                 <input
                   type="range"
+                  data-ai="input frequency" data-unit="kHz"
                   min="0.5"
                   max="6.0"
                   step="0.25"
@@ -1768,6 +1769,7 @@ export const DigitalConversionWorkbench: React.FC<DigitalConversionWorkbenchProp
                 </div>
                 <input
                   type="range"
+                  data-ai="signal bandwidth" data-unit="kHz"
                   min="0.5"
                   max="6.0"
                   step="0.25"
@@ -1787,6 +1789,7 @@ export const DigitalConversionWorkbench: React.FC<DigitalConversionWorkbenchProp
                 </div>
                 <input
                   type="range"
+                  data-ai="sampling frequency" data-unit="kHz"
                   min="2.0"
                   max="16.0"
                   step="0.25"
@@ -1806,6 +1809,7 @@ export const DigitalConversionWorkbench: React.FC<DigitalConversionWorkbenchProp
                 </div>
                 <input
                   type="range"
+                  data-ai="duty cycle"
                   min="0.2"
                   max="0.6"
                   step="0.05"
@@ -1872,6 +1876,7 @@ export const DigitalConversionWorkbench: React.FC<DigitalConversionWorkbenchProp
                 </div>
                 <input
                   type="range"
+                  data-ai="bits per sample"
                   min="2"
                   max="8"
                   step="1"
@@ -1891,6 +1896,7 @@ export const DigitalConversionWorkbench: React.FC<DigitalConversionWorkbenchProp
                 </div>
                 <input
                   type="range"
+                  data-ai="probe voltage" data-unit="V"
                   min={quantizationResult.minV}
                   max={quantizationResult.maxV - 0.05}
                   step="0.05"
@@ -1912,6 +1918,7 @@ export const DigitalConversionWorkbench: React.FC<DigitalConversionWorkbenchProp
                     </div>
                     <input
                       type="range"
+                      data-ai="amplitude ratio"
                       min="0.1"
                       max="1.0"
                       step="0.05"
@@ -1956,6 +1963,7 @@ export const DigitalConversionWorkbench: React.FC<DigitalConversionWorkbenchProp
                     {compandingEnabled && (
                       <input
                         type="range"
+                        data-ai="compression parameter"
                         min="15"
                         max="255"
                         step="15"
@@ -1978,6 +1986,7 @@ export const DigitalConversionWorkbench: React.FC<DigitalConversionWorkbenchProp
                 </div>
                 <input
                   type="range"
+                  data-ai="sampling frequency" data-unit="kHz"
                   min="2"
                   max="48"
                   step="1"
@@ -2045,6 +2054,7 @@ export const DigitalConversionWorkbench: React.FC<DigitalConversionWorkbenchProp
                 </div>
                 <input
                   type="range"
+                  data-ai="roll off"
                   min="0.05"
                   max="1.0"
                   step="0.05"
@@ -2064,6 +2074,7 @@ export const DigitalConversionWorkbench: React.FC<DigitalConversionWorkbenchProp
                 </div>
                 <input
                   type="range"
+                  data-ai="symbol rate" data-unit="Mbaud"
                   min="0.5"
                   max="5.0"
                   step="0.25"
@@ -2112,6 +2123,7 @@ export const DigitalConversionWorkbench: React.FC<DigitalConversionWorkbenchProp
                 </div>
                 <input
                   type="range"
+                  data-ai="bit energy ratio" data-unit="dB"
                   min="0"
                   max="20"
                   step="0.5"
@@ -2131,6 +2143,7 @@ export const DigitalConversionWorkbench: React.FC<DigitalConversionWorkbenchProp
                 </div>
                 <input
                   type="range"
+                  data-ai="symbol rate" data-unit="Mbaud"
                   min="0.5"
                   max="5.0"
                   step="0.25"
@@ -2150,6 +2163,7 @@ export const DigitalConversionWorkbench: React.FC<DigitalConversionWorkbenchProp
                 </div>
                 <input
                   type="range"
+                  data-ai="roll off"
                   min="0.0"
                   max="1.0"
                   step="0.05"
@@ -2170,6 +2184,7 @@ export const DigitalConversionWorkbench: React.FC<DigitalConversionWorkbenchProp
                   </div>
                   <input
                     type="range"
+                    data-ai="tone spacing"
                     min="0.5"
                     max="2.5"
                     step="0.25"

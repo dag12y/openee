@@ -171,6 +171,7 @@ export default function SignalSynthesisTab({ resetCount = 0 }: Props) {
               </div>
               <input
                 type="range"
+                data-ai="harmonics"
                 min="1"
                 max="25"
                 step="1"
@@ -193,6 +194,7 @@ export default function SignalSynthesisTab({ resetCount = 0 }: Props) {
               </div>
               <input
                 type="range"
+                data-ai="base frequency" data-unit="Hz"
                 min="0.2"
                 max="3.0"
                 step="0.1"
@@ -215,6 +217,7 @@ export default function SignalSynthesisTab({ resetCount = 0 }: Props) {
               </div>
               <input
                 type="range"
+                data-ai="dc offset"
                 min="-1.0"
                 max="1.0"
                 step="0.05"

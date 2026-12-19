@@ -131,6 +131,7 @@ export const ComparisonStudioView: React.FC<ComparisonStudioViewProps> = ({
                 </div>
                 <input
                   type="range"
+                  data-ai="carrier frequency" data-unit="Hz"
                   min={6000}
                   max={18000}
                   step={500}
@@ -149,6 +150,7 @@ export const ComparisonStudioView: React.FC<ComparisonStudioViewProps> = ({
                 </div>
                 <input
                   type="range"
+                  data-ai="message frequency" data-unit="Hz"
                   min={400}
                   max={2000}
                   step={100}
@@ -165,6 +167,7 @@ export const ComparisonStudioView: React.FC<ComparisonStudioViewProps> = ({
                 </div>
                 <input
                   type="range"
+                  data-ai="modulation index"
                   min={0.1}
                   max={1.2}
                   step={0.05}
@@ -183,6 +186,7 @@ export const ComparisonStudioView: React.FC<ComparisonStudioViewProps> = ({
                 </div>
                 <input
                   type="range"
+                  data-ai="vestige ratio"
                   min={0.1}
                   max={0.5}
                   step={0.05}

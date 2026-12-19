@@ -550,6 +550,7 @@ export default function ZTransformWorkbench({
             </div>
             <input
               type="range"
+              data-ai="pole radius"
               min="0.2"
               max="1.3"
               step="0.05"
@@ -571,6 +572,7 @@ export default function ZTransformWorkbench({
             </div>
             <input
               type="range"
+              data-ai="pole angle"
               min="0.05"
               max="0.95"
               step="0.05"
@@ -591,6 +593,7 @@ export default function ZTransformWorkbench({
             </div>
             <input
               type="range"
+              data-ai="sequence length"
               min="15"
               max="60"
               step="5"

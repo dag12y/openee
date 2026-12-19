@@ -225,6 +225,7 @@ export default function AWGNTab({ resetCount = 0 }: Props) {
               </div>
               <input
                 type="range"
+                data-ai="noise density" data-unit="W/Hz"
                 min="0.2"
                 max="3.0"
                 step="0.1"
@@ -247,6 +248,7 @@ export default function AWGNTab({ resetCount = 0 }: Props) {
               </div>
               <input
                 type="range"
+                data-ai="sampling frequency" data-unit="Hz"
                 min="20"
                 max="200"
                 step="10"
@@ -269,6 +271,7 @@ export default function AWGNTab({ resetCount = 0 }: Props) {
               </div>
               <input
                 type="range"
+                data-ai="mean"
                 min="-2.0"
                 max="2.0"
                 step="0.2"

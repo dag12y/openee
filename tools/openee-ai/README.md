@@ -1,13 +1,32 @@
-# OpenEE AI in CommWorld
+# OpenEE AI in simulation labs
 
 Open `#/labs/commworld`, select **OpenEE AI**, type an instruction and press Enter. Suggestions fill the input for review. The first request loads the pinned [model](https://huggingface.co/dag12yi/openee-ai/tree/6bce8a4a86323a2fefe58df9cca3f8d72ce86d3f) and the ONNX Web runtime. Commands and history stay in the tab. Cache Storage can retain the model and WASM across sessions. Offline use still requires access to the application shell and worker.
 
 Try “set the carrier to 12 kHz, message frequency to 500 Hz and amplitude to 2 volts”, “switch to FM and increase the frequency deviation”, “tune the car radio to the transmitter”, “show me overmodulation”, “follow the car”, “show the coverage map”, “show me inside the receiver”, “reset the simulation” or “undo”.
 
-## Behavior
+## Other simulations
+
+Open any lab and select **OpenEE AI** at the bottom left. The panel follows the current simulation and suggests commands for its enabled parameters. In Circuit Simulation, double-click a component to open its parameter editor first. The catalog and course map have no active simulation.
+
+| Lab | Try |
+| --- | --- |
+| Conventional AM | Set the amplitude to 3 volts |
+| FM/PM | Set the carrier amplitude to 2 volts and message amplitude to 1.5 V |
+| DSB-SC | Increase carrier frequency by 1 kHz |
+| Signals | Set amplitude to 1.25 and phase to -45 degrees |
+| Fourier Series | Set harmonics to 17 |
+| Circuit Simulation, resistor editor | Set resistance to 2 kohms |
+
+Use the parameter name when several controls share a quantity. “Double it” uses the most recent single target. Sliders accept their existing increments. The panel rejects unsupported names, disabled controls, conflicting targets and values between slider steps. AM uses its numerical engine to validate the combined model, then notifies its existing Live or Manual workflow. Undo checks the active controls and their current values before restoring an edit. Navigating away disposes of the session.
+
+The shared UI, worker and pinned release are in `apps/web/src/ai/`. The original model classifies shared quantities such as amplitude, carrier and message frequency, modulation index, deviation and noise. Exact names for new quantities such as resistance and harmonics use local rules. The model was not retrained for these additional labs. The CommWorld benchmark below applies only to CommWorld.
+
+To register a bounded lab control, add `data-ai="carrier frequency" data-unit="Hz"` to its existing range or number input. Use the input's stored unit and supply min, max and step. The React labs and component editor use the same native input path as the Parameters drawer. The AM and Fourier workspaces have explicit bindings in `lab-controls.ts`. Use a dedicated `CommandTarget` for nonnumeric actions. CommWorld retains its own receiver, camera, preset and reset commands.
+
+## CommWorld behavior
 
 - `apps/web/src/ai/classifier.worker.ts` runs a generic classifier with `@huggingface/tokenizers` and `onnxruntime-web`. Vite prebundles worker imports in development to prevent a page reload on the first command. The production worker is lazy. WebGPU uses WASM for unsupported nodes, and CPU inference is available when GPU initialization or execution fails.
-- `apps/web/src/modules/commworld/ai/` contains the panel, model revision, command session and numeric limits. Other labs can supply their own model URL, labels, validator and state transition without changing the worker.
+- `apps/web/src/modules/commworld/ai/` contains the CommWorld command session and numeric limits. Other labs can supply their own model URL, labels, validator and state transition without changing the worker.
 - The worker returns one target and confidence per clause. No generated numbers or executable text cross the state boundary. Only a grounded target at confidence ≥0.5 with a fully consumed instruction can change the simulation. The controller rejects the entire batch on error or a stale snapshot. Requests are limited to 300 characters and six clauses, each at most 120 characters and 40 tokens.
 - Relative commands move one slider step by default. “Increase by” adds an amount, “increase to” sets a destination, and double or halve multiplies the current value. Frequencies use Hz unless kHz is specified. Bare amplitude selects message amplitude. Percent volume and AM depth use fractions. A single preceding numeric target supplies “it”. Manual and external changes invalidate context and undo. The controller keeps at most ten prior snapshots and twenty messages.
 - AM index, FM deviation, PM sensitivity, VSB ratio and SSB sideband imply their respective modes. Carrier changes preserve intentional detuning. Noise level changes enable AWGN. Independent interferers and digital modulation are unsupported. The eight existing experiment presets, reset and undo are standalone commands.
@@ -47,7 +66,7 @@ TEST_SOFTWARE_WEBGPU=1 node tests/evaluate-ai.mjs /tmp/openee-webgpu.json
 npm run test:ai
 ```
 
-The local override is restricted to development. Without it the evaluation uses the pinned Hub revision. The browser evaluation executes the real worker and store against `heldout.json`. The separate WebGPU smoke test uses Chromium's software adapter. The production browser test checks lazy loading, the published model, cache reuse, invalid inputs, undo, receiver audio, manual edits and responsive layout. Set `CHROMIUM_PATH` to override `/usr/bin/chromium`.
+The local override is restricted to development. Without it the evaluation uses the pinned Hub revision. The browser evaluation executes the real worker and store against `heldout.json`. The separate WebGPU smoke test uses Chromium's software adapter. The production browser tests exercise cross-lab parameter changes and check lazy loading, the published model, cache reuse, invalid inputs, undo, receiver audio, manual edits and responsive layout. Set `CHROMIUM_PATH` to override `/usr/bin/chromium`.
 
 ## Evidence and limitations
 

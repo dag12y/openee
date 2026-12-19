@@ -121,6 +121,7 @@ export const EnvelopeTab: React.FC<EnvelopeTabProps> = ({
             </div>
             <input
               type="range"
+              data-ai="time constant" data-unit="ms"
               min={0.1}
               max={15}
               step={0.1}
@@ -144,6 +145,7 @@ export const EnvelopeTab: React.FC<EnvelopeTabProps> = ({
             </div>
             <input
               type="range"
+              data-ai="receiver cutoff" data-unit="Hz"
               min={500}
               max={5000}
               step={100}

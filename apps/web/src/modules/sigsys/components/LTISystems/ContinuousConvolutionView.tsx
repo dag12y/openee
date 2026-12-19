@@ -553,6 +553,7 @@ export default function ContinuousConvolutionView({
               </div>
               <input
                 type="range"
+                data-ai="input amplitude"
                 min={-2.5}
                 max={2.5}
                 step={0.05}
@@ -573,6 +574,7 @@ export default function ContinuousConvolutionView({
               </div>
               <input
                 type="range"
+                data-ai="input shift" data-unit="s"
                 min={-4.0}
                 max={4.0}
                 step={0.05}
@@ -594,6 +596,7 @@ export default function ContinuousConvolutionView({
                 </div>
                 <input
                   type="range"
+                  data-ai="input width" data-unit="s"
                   min={0.4}
                   max={5.0}
                   step={0.1}
@@ -616,6 +619,7 @@ export default function ContinuousConvolutionView({
                 </div>
                 <input
                   type="range"
+                  data-ai="input frequency" data-unit="Hz"
                   min={0.25}
                   max={3.0}
                   step={0.05}
@@ -761,6 +765,7 @@ export default function ContinuousConvolutionView({
               </div>
               <input
                 type="range"
+                data-ai="response amplitude"
                 min={-2.5}
                 max={2.5}
                 step={0.05}
@@ -781,6 +786,7 @@ export default function ContinuousConvolutionView({
               </div>
               <input
                 type="range"
+                data-ai="response shift" data-unit="s"
                 min={-4.0}
                 max={4.0}
                 step={0.05}
@@ -802,6 +808,7 @@ export default function ContinuousConvolutionView({
                 </div>
                 <input
                   type="range"
+                  data-ai="response width" data-unit="s"
                   min={0.4}
                   max={5.0}
                   step={0.1}
@@ -824,6 +831,7 @@ export default function ContinuousConvolutionView({
                 </div>
                 <input
                   type="range"
+                  data-ai="decay rate"
                   min={0.2}
                   max={3.0}
                   step={0.05}
@@ -846,6 +854,7 @@ export default function ContinuousConvolutionView({
                 </div>
                 <input
                   type="range"
+                  data-ai="response frequency" data-unit="Hz"
                   min={0.25}
                   max={3.0}
                   step={0.05}

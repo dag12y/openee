@@ -145,6 +145,7 @@ export const AMTransmitter: React.FC<AMTransmitterProps> = ({
                   </span>
                   <input
                     type="range"
+                    data-ai="message frequency" data-unit="Hz"
                     aria-label="Single tone frequency"
                     min={150}
                     max={3000}
@@ -263,6 +264,7 @@ export const AMTransmitter: React.FC<AMTransmitterProps> = ({
 
               <input
                 type="range"
+                data-ai="modulation index"
                 min={0}
                 max={1.5}
                 step={0.01}
@@ -281,6 +283,7 @@ export const AMTransmitter: React.FC<AMTransmitterProps> = ({
                 </div>
                 <input
                   type="range"
+                  data-ai="carrier frequency" data-unit="Hz"
                   min={1500}
                   max={10000}
                   step={100}
@@ -355,6 +358,7 @@ export const AMTransmitter: React.FC<AMTransmitterProps> = ({
                   </div>
                   <input
                     type="range"
+                    data-ai="attenuation"
                     min={0.1}
                     max={1.0}
                     step={0.05}
@@ -371,6 +375,7 @@ export const AMTransmitter: React.FC<AMTransmitterProps> = ({
                   </div>
                   <input
                     type="range"
+                    data-ai="noise level"
                     min={0}
                     max={0.2}
                     step={0.005}
@@ -397,6 +402,7 @@ export const AMTransmitter: React.FC<AMTransmitterProps> = ({
                   </div>
                   <input
                     type="range"
+                    data-ai="message cutoff" data-unit="Hz"
                     min={500}
                     max={4500}
                     step={100}

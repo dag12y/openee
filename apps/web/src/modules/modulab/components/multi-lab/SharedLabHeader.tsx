@@ -181,6 +181,7 @@ export const SharedLabHeader: React.FC<SharedLabHeaderProps> = ({
             </span>
             <input
               type="range"
+              data-ai="message frequency" data-unit="Hz"
               aria-label="Single tone frequency"
               min={150}
               max={3000}
@@ -222,6 +223,7 @@ export const SharedLabHeader: React.FC<SharedLabHeaderProps> = ({
               </div>
               <input
                 type="range"
+                data-ai="carrier frequency" data-unit="Hz"
                 min={3000}
                 max={14000}
                 step={250}
@@ -240,6 +242,7 @@ export const SharedLabHeader: React.FC<SharedLabHeaderProps> = ({
               </div>
               <input
                 type="range"
+                data-ai="message cutoff" data-unit="Hz"
                 min={800}
                 max={4500}
                 step={100}
@@ -259,6 +262,7 @@ export const SharedLabHeader: React.FC<SharedLabHeaderProps> = ({
                 </div>
                 <input
                   type="range"
+                  data-ai="carrier amplitude" data-unit="V"
                   min={0.5}
                   max={2.0}
                   step={0.05}
@@ -308,6 +312,7 @@ export const SharedLabHeader: React.FC<SharedLabHeaderProps> = ({
               </div>
               <input
                 type="range"
+                data-ai="attenuation"
                 min={0.1}
                 max={1.0}
                 step={0.05}
@@ -326,6 +331,7 @@ export const SharedLabHeader: React.FC<SharedLabHeaderProps> = ({
               </div>
               <input
                 type="range"
+                data-ai="noise level"
                 min={0.005}
                 max={0.2}
                 step={0.005}
@@ -345,6 +351,7 @@ export const SharedLabHeader: React.FC<SharedLabHeaderProps> = ({
               </div>
               <input
                 type="range"
+                data-ai="phase shift" data-unit="°"
                 min={-90}
                 max={90}
                 step={5}
@@ -363,6 +370,7 @@ export const SharedLabHeader: React.FC<SharedLabHeaderProps> = ({
               </div>
               <input
                 type="range"
+                data-ai="frequency offset" data-unit="Hz"
                 min={-150}
                 max={150}
                 step={5}

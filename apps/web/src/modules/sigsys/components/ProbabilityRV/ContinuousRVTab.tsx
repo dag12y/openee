@@ -564,6 +564,7 @@ export default function ContinuousRVTab() {
                     </div>
                     <input
                       type="range"
+                      data-ai="mean"
                       min="-5"
                       max="5"
                       step="0.2"
@@ -591,6 +592,7 @@ export default function ContinuousRVTab() {
                     </div>
                     <input
                       type="range"
+                      data-ai="standard deviation"
                       min="0.2"
                       max="3.0"
                       step="0.1"
@@ -623,6 +625,7 @@ export default function ContinuousRVTab() {
                     </div>
                     <input
                       type="range"
+                      data-ai="lower bound"
                       min="-5"
                       max="2"
                       step="0.5"
@@ -645,6 +648,7 @@ export default function ContinuousRVTab() {
                     </div>
                     <input
                       type="range"
+                      data-ai="upper bound"
                       min={params.uniformA + 0.5}
                       max="6"
                       step="0.5"
@@ -671,6 +675,7 @@ export default function ContinuousRVTab() {
                   </div>
                   <input
                     type="range"
+                    data-ai="rate"
                     min="0.2"
                     max="3.0"
                     step="0.1"
@@ -701,6 +706,7 @@ export default function ContinuousRVTab() {
                   </div>
                   <input
                     type="range"
+                    data-ai="sigma"
                     min="0.5"
                     max="3.0"
                     step="0.1"

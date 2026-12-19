@@ -258,6 +258,7 @@ export default function ComplexExponentialTab({
               </div>
               <input
                 type="range"
+                data-ai="growth rate"
                 min="-1.0"
                 max="1.0"
                 step="0.05"
@@ -281,6 +282,7 @@ export default function ComplexExponentialTab({
               </div>
               <input
                 type="range"
+                data-ai="angular frequency" data-unit="rad/s"
                 min="0.5"
                 max="6.0"
                 step="0.2"

@@ -117,6 +117,7 @@ export const MultiComparisonAudioPanel: React.FC = () => {
             </div>
             <input
               type="range"
+              data-ai="modulation index"
               min={0.15}
               max={1.3}
               step={0.05}
@@ -172,6 +173,7 @@ export const MultiComparisonAudioPanel: React.FC = () => {
             <div className="flex items-center gap-2">
               <input
                 type="range"
+                data-ai="vestige bandwidth" data-unit="Hz"
                 min={200}
                 max={2000}
                 step={50}

@@ -278,6 +278,7 @@ export default function SinusoidalDecompositionTab({
               </div>
               <input
                 type="range"
+                data-ai="amplitude"
                 min="0.4"
                 max="1.5"
                 step="0.05"
@@ -298,6 +299,7 @@ export default function SinusoidalDecompositionTab({
               </div>
               <input
                 type="range"
+                data-ai="angular frequency" data-unit="rad/s"
                 min="0.2"
                 max="3.0"
                 step="0.1"
@@ -318,6 +320,7 @@ export default function SinusoidalDecompositionTab({
               </div>
               <input
                 type="range"
+                data-ai="phase" data-unit="°"
                 min="-180"
                 max="180"
                 step="5"

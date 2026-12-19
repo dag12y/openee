@@ -1,3 +1,5 @@
+import { clarify } from '../../../ai/commands';
+export { clarify } from '../../../ai/commands';
 import type { CommModScheme, CommSimParams } from '../state';
 
 type Limit = [label: string, min: number, max: number, step: number, unit: string, mode?: CommModScheme];
@@ -19,10 +21,6 @@ export const limits = {
 } satisfies Partial<Record<keyof CommSimParams, Limit>>;
 
 export type Field = keyof typeof limits;
-
-export function clarify(): never {
-  throw new Error('Please name one control per instruction, with a value or direction.');
-}
 
 function convert(raw: string, unit: string, field: Field) {
   const match = /^([+]?(?:\d*\.\d+|\d+))\s*([a-z°%/]*)$/.exec(raw);

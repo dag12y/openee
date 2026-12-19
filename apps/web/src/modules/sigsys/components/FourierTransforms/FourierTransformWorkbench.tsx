@@ -142,6 +142,7 @@ export default function FourierTransformWorkbench({
             </div>
             <input
               type="range"
+              data-ai="time span" data-unit="s"
               min="2.0"
               max="36.0"
               step="1.0"
@@ -168,6 +169,7 @@ export default function FourierTransformWorkbench({
             </div>
             <input
               type="range"
+              data-ai="maximum frequency" data-unit="rad/s"
               min="5.0"
               max="50.0"
               step="1.0"

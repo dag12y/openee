@@ -185,6 +185,7 @@ export const SignalAnalysisView: React.FC = () => {
               </div>
               <input
                 type="range"
+                data-ai="carrier frequency" data-unit="Hz"
                 min="5000"
                 max="25000"
                 step="500"
@@ -201,6 +202,7 @@ export const SignalAnalysisView: React.FC = () => {
               </div>
               <input
                 type="range"
+                data-ai="message frequency" data-unit="Hz"
                 min="200"
                 max="2500"
                 step="100"

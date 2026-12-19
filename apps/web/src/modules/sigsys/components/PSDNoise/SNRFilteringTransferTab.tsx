@@ -172,6 +172,7 @@ export default function SNRFilteringTransferTab({ resetCount = 0 }: Props) {
               </div>
               <input
                 type="range"
+                data-ai="signal amplitude"
                 min="0.4"
                 max="2.5"
                 step="0.1"
@@ -194,6 +195,7 @@ export default function SNRFilteringTransferTab({ resetCount = 0 }: Props) {
               </div>
               <input
                 type="range"
+                data-ai="signal frequency" data-unit="Hz"
                 min="0.5"
                 max="3.5"
                 step="0.1"
@@ -216,6 +218,7 @@ export default function SNRFilteringTransferTab({ resetCount = 0 }: Props) {
               </div>
               <input
                 type="range"
+                data-ai="noise level"
                 min="0.2"
                 max="2.5"
                 step="0.1"
@@ -238,6 +241,7 @@ export default function SNRFilteringTransferTab({ resetCount = 0 }: Props) {
               </div>
               <input
                 type="range"
+                data-ai="filter bandwidth" data-unit="Hz"
                 min="0.2"
                 max="2.5"
                 step="0.1"

@@ -617,6 +617,7 @@ export default function LaplaceWorkbench({
                 </div>
                 <input
                   type="range"
+                  data-ai="damping ratio"
                   min="0.05"
                   max="0.95"
                   step="0.05"
@@ -633,6 +634,7 @@ export default function LaplaceWorkbench({
                 </div>
                 <input
                   type="range"
+                  data-ai="natural frequency" data-unit="rad/s"
                   min="1.0"
                   max="6.0"
                   step="0.5"
@@ -652,6 +654,7 @@ export default function LaplaceWorkbench({
             </div>
             <input
               type="range"
+              data-ai="time horizon" data-unit="s"
               min="4.0"
               max="24.0"
               step="1.0"

@@ -111,6 +111,7 @@ export default function InteractiveExplorerTab({
               </div>
               <input
                 type="range"
+                data-ai="amplitude" data-unit="V"
                 min="0.1"
                 max="5"
                 step="0.1"
@@ -146,6 +147,7 @@ export default function InteractiveExplorerTab({
               </div>
               <input
                 type="range"
+                data-ai="frequency" data-unit="Hz"
                 min="1"
                 max="70"
                 step="0.5"
@@ -192,6 +194,7 @@ export default function InteractiveExplorerTab({
               </div>
               <input
                 type="range"
+                data-ai="sampling frequency" data-unit="Hz"
                 min="10"
                 max="250"
                 step="5"
@@ -227,6 +230,7 @@ export default function InteractiveExplorerTab({
               </div>
               <input
                 type="range"
+                data-ai="sample count"
                 min="16"
                 max="256"
                 step="1"
