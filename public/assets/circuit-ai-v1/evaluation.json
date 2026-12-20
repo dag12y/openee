@@ -1,0 +1,21 @@
+{
+  "count": 2500,
+  "graph_count": 1150,
+  "float32": {
+    "bytes": 17577039,
+    "mean_ms": 0.546,
+    "intent": 0.9912,
+    "graph": 1.0,
+    "exact": 0.9912,
+    "reject": 1.0
+  },
+  "int8": {
+    "bytes": 4617366,
+    "mean_ms": 3.155,
+    "intent": 0.9912,
+    "graph": 1.0,
+    "exact": 0.9912,
+    "reject": 1.0
+  },
+  "download_bytes": 5330593
+}

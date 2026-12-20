@@ -1,0 +1,16 @@
+{
+  "base": "google/bert_uncased_L-2_H-128_A-2",
+  "revision": "30b0a37ccaaa32f332884b96992754e246e48c5f",
+  "gpu": "Tesla T4",
+  "epochs": 5,
+  "selected": 2,
+  "validation": 0.9943999648094177,
+  "test": {
+    "intent": 0.9911999702453613,
+    "graph": 1.0,
+    "reject": 1.0,
+    "exact": 0.9911999702453613
+  },
+  "train_count": 50000,
+  "test_count": 2500
+}
