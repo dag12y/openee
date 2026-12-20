@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, Sparkles, Undo2, X } from 'lucide-react';
 import type { CommandTarget, Prediction } from './commands';
-import { insertDrawing } from './circuit-bridge';
+import { circuitGoal, type Finding, type Goal } from './circuit-goals';
+import { analysisSnapshot, insertDrawing } from './circuit-bridge';
 import { parseDrawing, drawingExamples } from './draw';
 import { modelRoot } from './release';
 import { sandboxQwenRoot } from './sandbox-qwen-release';
@@ -17,6 +18,8 @@ export function CommandPanel({ target, onChange, coverage, lab, sandbox }: {
   sandbox?: boolean;
 }) {
   const [examples, setExamples] = useState<string[]>([]);
+  const analysis = useRef<Worker | null>(null);
+  const [proposal, setProposal] = useState<{change: string; apply: () => string} | null>(null);
   const worker = useRef<Worker | null>(null);
   const drawingWorker = useRef<Worker | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -38,7 +41,7 @@ export function CommandPanel({ target, onChange, coverage, lab, sandbox }: {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(initialStatus);
   const [log, setLog] = useState<{ command: string; reply: string; error: boolean }[]>([]);
-  useEffect(() => () => { worker.current?.terminate(); drawingWorker.current?.terminate(); }, []);
+  useEffect(() => () => { analysis.current?.terminate(); worker.current?.terminate(); drawingWorker.current?.terminate(); }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -54,6 +57,8 @@ export function CommandPanel({ target, onChange, coverage, lab, sandbox }: {
   }
 
   function cancel() {
+    analysis.current?.terminate();
+    analysis.current = null;
     worker.current?.terminate();
     worker.current = null;
     drawingWorker.current?.terminate();
@@ -75,10 +80,50 @@ export function CommandPanel({ target, onChange, coverage, lab, sandbox }: {
     input.current?.focus();
   }
 
+  function analyze(command: string, goal: Goal) {
+    const snapshot = analysisSnapshot();
+    const client = new Worker(new URL('./circuit-analysis.worker.ts', import.meta.url), {type:'module'});
+    analysis.current = client;
+    setBusy(true);
+    setStatus('Checking circuit connections…');
+    const finish = (finding?: Finding, error?: string) => {
+      if (analysis.current !== client) return;
+      client.terminate();
+      analysis.current = null;
+      setStatus('Circuit analysis · ngspice');
+      try {
+        snapshot.check();
+        if (!finding) throw new Error(error || 'Analysis failed. Check the circuit and retry.');
+        const { edit, report, change } = finding;
+        if (!edit || !change) return record(command, report);
+        const apply = () => snapshot.apply(edit);
+        if (goal.mode === 'improve') return record(command, report + ' ' + apply());
+        setProposal({change, apply});
+        record(command, report + ' Suggested change: ' + change + '.');
+      } catch (e) { record(command, e, true); }
+    };
+    client.onerror = client.onmessageerror = () => finish();
+    client.onmessage = ({data}) => {
+      if (analysis.current !== client) return;
+      if (data.status) return setStatus(data.status);
+      finish(data.finding, data.error);
+    };
+    client.postMessage({doc:snapshot.doc, goal});
+  }
+
   function run(command: string, undo = false) {
     if (busy || !command.trim()) return;
     let starting = false;
     try {
+      setProposal(null);
+      if (sandbox && !undo) {
+        if (/^(?:apply(?: it| the change)?|do it|yes)[.!]?$/i.test(command.trim())) {
+          if (!proposal) throw new Error('Ask for a suggestion first.');
+          return record(command, proposal.apply());
+        }
+        const goal = circuitGoal(command);
+        if (goal) return analyze(command, goal);
+      }
       if (undo) return record(command, target.undo());
       const context = target.circuitContext?.();
       const drawing = parseDrawing(command, context);
@@ -180,6 +225,11 @@ export function CommandPanel({ target, onChange, coverage, lab, sandbox }: {
               </div>
             ))}
           </div>
+          {sandbox && <div className="flex flex-wrap gap-1.5">
+            {proposal && <button type="button" className={button} disabled={busy} onClick={() => run('Apply it')}>Apply · {proposal.change}</button>}
+            {['Analyze circuit', 'Suggest improvements'].map(text =>
+              <button key={text} type="button" className={button} disabled={busy} onClick={() => run(text)}>{text}</button>)}
+          </div>}
           <div className="flex flex-wrap gap-1.5">
             {!examples.length && <span>Open a parameter tab or select a circuit component with editable sliders.</span>}
             {examples.map(example => <button key={example} type="button" className={button} disabled={busy}

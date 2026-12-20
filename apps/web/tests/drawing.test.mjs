@@ -7,6 +7,8 @@ const vite = await createServer({
 });
 after(() => vite.close());
 const load = path => vite.ssrLoadModule('/src/' + path + '.ts');
+const {circuitGoal} = await load('ai/circuit-goals');
+const {attachEditor,analysisSnapshot} = await load('ai/circuit-bridge');
 const { classifyTopology } = await load('ai/circuit-model');
 const { parseDrawing } = await load('ai/draw');
 const { schematic } = await load('ai/schematic');
@@ -217,4 +219,36 @@ test('RC cutoff and labelled component edits use bounded SI values and preserve 
   assert.throws(()=>parseEdit('Replace L1 with a 12 kΩ resistor'));
   assert.throws(()=>parseEdit('Change C1 to 0 nF'));
   assert.equal(parseEdit('Do not change R1 to 330 ohms'),undefined);
+});
+
+test('series insertion moves the old junction, parallel edits and removal preserve nets', () => {
+  const bridge = generate('Draw a bridge rectifier');
+  const load = bridge.components.find(c => c.type === 'resistor');
+  const series = editCircuit(bridge,parseEdit('Put a 330 ohm resistor in series with R1'),[]);
+  const resistor = series.components.at(-1);
+  assert.equal(resistor.params.resistance,330);
+  const nets = compileCircuitToSpice(series.components,series.wires).pinNetMap;
+  assert.equal(nets[resistor.id+':b'],nets[load.id+':a']);
+  assert.notEqual(nets[resistor.id+':a'],nets[load.id+':a']);
+  const parallel = editCircuit(series,parseEdit('Add a frequency counter across R1'),[]);
+  const meter = parallel.components.at(-1);
+  const measured = compileCircuitToSpice(parallel.components,parallel.wires);
+  assert.ok(measured.canSimulate);
+  assert.equal(measured.pinNetMap[meter.id+':pos'],measured.pinNetMap[load.id+':a']);
+  assert.equal(measured.pinNetMap[meter.id+':neg'],measured.pinNetMap[load.id+':b']);
+  assert.deepEqual(editCircuit(parallel,parseEdit('Remove the frequency meter'),[]),series);
+  assert.throws(()=>editCircuit(series,parseEdit('Remove the resistor'),[]),/Select one/);
+});
+
+test('analysis goals distinguish requests for measurements, suggestions and changes', () => {
+  assert.equal(circuitGoal('Why is the output noisy?').mode,'inspect');
+  assert.equal(circuitGoal('Make it linear, make it better').mode,'suggest');
+  assert.equal(circuitGoal('Please make it better').mode,'improve');
+  assert.equal(circuitGoal('Make the output closer to 3.3 V').volts,3.3);
+  assert.equal(circuitGoal('Do not optimize it'),undefined);
+  assert.equal(circuitGoal('Reduce ripple and remove R1'),undefined);
+  const detach = attachEditor({document:generate('Draw a bridge rectifier')},()=>{});
+  const pending = analysisSnapshot();
+  detach();
+  assert.throws(()=>pending.apply({kind:'smooth',capacitance:.001}),/changed/);
 });

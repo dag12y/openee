@@ -1,7 +1,9 @@
+import type { CircuitDocument } from '../circuit/types';
 import type { Edit } from './circuit-plan';
 import type { Drawing } from './draw';
 
 interface Editor {
+  document: CircuitDocument;
   insert(drawing: Drawing): string;
   edit(edit: Edit): string;
   undoDrawing(): boolean;
@@ -48,5 +50,20 @@ export function prepareEdit(edit: Edit) {
   return () => {
     if (editor !== before) throw new Error('The circuit or selection changed. Please try again.');
     return before.edit(edit);
+  };
+}
+
+export function analysisSnapshot() {
+  const before = editor;
+  if (!before) throw new Error('Wait for the circuit editor to load.');
+  return {
+    doc: before.document,
+    check() {
+      if (editor !== before) throw new Error('The circuit or selection changed. Please analyze it again.');
+    },
+    apply(edit: Edit) {
+      this.check();
+      return before.edit(edit);
+    },
   };
 }

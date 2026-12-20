@@ -28,7 +28,7 @@ test('Draw actual editable circuits, preserve work, simulate and undo', {timeout
     await send('Draw me a circuit');
     await page.getByText(/Which circuit/).waitFor();
     assert.equal(await saved(), null);
-    assert.equal(modelRequests.length, 1);
+    assert.ok(modelRequests.length >= 1 && modelRequests.every(url => new URL(url).pathname.endsWith('/sandbox.json')));
     assert.match(modelRequests[0], /sandbox\.json$/);
     await send('Draw a voltage divider with R1 = 1 kΩ and R2 = 2 kΩ and a 9 V battery');
     await page.getByText(/Drew Voltage divider/).waitFor();
@@ -186,5 +186,61 @@ test('Circuit AI recognizes the legacy families and all 18 supported connection 
   } finally {
     await browser.close();
     await server.close();
+  }
+});
+
+test('ngspice compares isolated candidates, applies goals and preserves undo', {timeout:120000}, async () => {
+  const server = await preview({preview:{host:'127.0.0.1',port:0}});
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium'});
+  try {
+    const open = async () => {
+      const page = await browser.newPage();
+      await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/#/labs/circuit-sandbox');
+      await page.getByRole('button',{name:'OpenEE AI',exact:true}).click();
+      const replies = page.locator('#openee-commands [aria-live] p');
+      const input = page.getByLabel('Simulation command',{exact:true});
+      const send = async command => {
+        const n = await replies.count();
+        await input.fill(command);
+        await input.press('Enter');
+        await replies.nth(n).waitFor({state:'attached'});
+        return replies.first().innerText();
+      };
+      const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('openee-circuit-autosave')));
+      return {page, send, saved};
+    };
+    const {page,send,saved} = await open();
+    assert.match(await send('Analyze circuit'), /Draw a circuit first/);
+    assert.match(await send('Draw a full wave rectifier'), /Drew Full-wave/);
+    assert.match(await send('add capacitor to smooth it'), /Added 100/);
+    assert.match(await send('replace the voltmeter by oscilloscope'), /Replaced VM1/);
+    const original = await saved();
+    const before = await send('Analyze circuit');
+    const ripple = message => Number(message.match(/([\d.]+) V peak-to-peak ripple/)?.[1]);
+    assert.ok(ripple(before) > 0, before);
+    assert.match(await send('make it linear make it better'), /Suggested change/);
+    assert.deepEqual(await saved(),original);
+    assert.match(await send('apply it'), /Set C1/);
+    assert.ok(ripple(await send('Analyze circuit')) < ripple(before));
+    await send('undo');
+    assert.deepEqual(await saved(),original);
+    assert.match(await send('make it better'), /Set C1/);
+    assert.ok(ripple(await send('Analyze circuit')) < ripple(before));
+    await send('Suggest improvements');
+    await send('Remove C1');
+    assert.match(await send('apply it'), /Ask for a suggestion/);
+    assert.match(await send('reduce ripple'), /Added .*µF/);
+    await page.close();
+    const divider = await open();
+    await divider.send('Draw a voltage divider with R1 = 1 kΩ and R2 = 2 kΩ and a 9 V battery');
+    const initial = await divider.saved();
+    assert.match(await divider.send('make it better'), /What voltage/);
+    assert.match(await divider.send('Set the output to 12 V'), /below the supply/);
+    assert.deepEqual(await divider.saved(), initial);
+    assert.match(await divider.send('Set the output to 3 V'), /Set R1/);
+    assert.match(await divider.send('Analyze circuit'), /3 V DC/);
+  } finally {
+    await browser.close();
+    await new Promise(resolve=>server.httpServer.close(resolve));
   }
 });

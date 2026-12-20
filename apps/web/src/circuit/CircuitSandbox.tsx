@@ -1055,6 +1055,7 @@ export function CircuitSandbox({ initialLaunch }: { initialLaunch?: CircuitLaunc
   }
 
   useEffect(() => attachEditor({
+    document: {version:1, name:circuitName, components, wires},
     insert: insertDrawing,
     edit(edit) {
       if (paramBatchTimerRef.current !== null || moveStartRef.current) throw new Error("Finish the current edit first.");

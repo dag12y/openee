@@ -60,6 +60,8 @@ test('Qwen stays opt-in and confined to Circuit Sandbox', {timeout:260000}, asyn
     const scope = doc.components.find(c=>c.type==='oscilloscope');
     assert.deepEqual(doc.wires.flatMap(w=>[w.from,w.to]).filter(e=>e.componentId===scope.id)
       .map(e=>e.pinId).sort(), ['ch1','gnd']);
+    assert.match(await send('make it linear make it better'), /Suggested change/);
+    assert.match(await send('apply it'), /Set C1/);
     assert.match(await send('draw me recitfifcation circuit'),/Drew Transformer & Rectifier LED Load/);
     await page.getByText(/Sandbox Qwen · WASM/).waitFor();
     assert.equal(await count(),5);
