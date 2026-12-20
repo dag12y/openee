@@ -1250,7 +1250,7 @@ main.circuit-wide {
   display: grid;
   place-items: center;
   padding: 1rem;
-  z-index: 40;
+  z-index: 120;
 }
 
 .cs-modal {

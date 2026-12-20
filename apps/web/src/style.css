@@ -6289,3 +6289,15 @@ main.commworld-fullscreen .openee-react-host {
   height: 100%;
 }
 
+:root.tactile-lab:has(main.commworld-fullscreen) .app-discover-dock {
+  top: 0.75rem;
+  left: 0.75rem;
+}
+
+@media (max-width: 675px) {
+  :root.tactile-lab:has(main.commworld-fullscreen) .app-discover-dock {
+    top: 0.625rem;
+    left: 0.75rem;
+  }
+}
+

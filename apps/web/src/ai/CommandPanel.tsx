@@ -10,12 +10,13 @@ import { sandboxQwenRoot } from './sandbox-qwen-release';
 const initialStatus = 'Local AI · 5 MB circuit or 38 MB simulation + shared runtime';
 const button = 'cursor-pointer rounded-md border border-[var(--border)] bg-[var(--raised)] px-2 py-1.5 text-left hover:border-[var(--action)] disabled:opacity-50';
 
-export function CommandPanel({ target, onChange, coverage, lab, sandbox }: {
+export function CommandPanel({ target, onChange, coverage, lab, sandbox, inline }: {
   target: CommandTarget;
   onChange?: () => void;
   coverage?: boolean;
   lab?: string;
   sandbox?: boolean;
+  inline?: boolean;
 }) {
   const [examples, setExamples] = useState<string[]>([]);
   const analysis = useRef<Worker | null>(null);
@@ -181,15 +182,21 @@ export function CommandPanel({ target, onChange, coverage, lab, sandbox }: {
   }
 
   return (
-    <div className={lab ? "fixed bottom-3 left-3 z-[100] flex flex-col-reverse items-start gap-2 text-xs text-[var(--ink)]" : `absolute left-3 z-40 text-xs text-[var(--ink)] ${coverage ? "top-[126px]" : "top-[74px]"}`}>
+    <div className={
+      lab
+        ? "fixed bottom-3 left-3 z-[100] flex flex-col-reverse items-start gap-2 text-xs text-[var(--ink)]"
+        : inline
+          ? "relative z-40 text-xs text-[var(--ink)] pointer-events-auto"
+          : `absolute left-3 z-40 text-xs text-[var(--ink)] ${coverage ? "top-[126px]" : "top-[74px]"}`
+    }>
       <button type="button" ref={trigger} aria-expanded={open} aria-controls="openee-commands" onClick={() => { setExamples(target.suggestions()); setOpen(!open); }}
-        className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--panel)] px-3 py-2 font-semibold shadow-sm cursor-pointer">
+        className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5 font-semibold shadow-sm cursor-pointer hover:bg-[var(--raised)]">
         <Sparkles size={14} className="text-[var(--action)]" /> OpenEE AI
       </button>
       {open && (
         <section id="openee-commands" aria-label="Simulation commands" onKeyDown={e => {
           if (e.key === 'Escape') { e.stopPropagation(); close(); }
-        }} className="mt-1.5 flex max-h-[calc(100dvh-184px)] w-[min(370px,calc(100vw-24px))] flex-col gap-3 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--panel)] p-3 shadow-lg select-text">
+        }} className={`mt-1.5 flex ${inline ? 'max-h-[calc(100dvh-300px)]' : 'max-h-[calc(100dvh-230px)]'} w-[min(370px,calc(100vw-24px))] flex-col gap-3 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--panel)] p-3 shadow-lg select-text`}>
           {lab && <strong className="text-sm">{lab}</strong>}
           {sandbox && available && <label className="flex items-center gap-2">
             <input type="checkbox" checked={qwen} disabled={busy}

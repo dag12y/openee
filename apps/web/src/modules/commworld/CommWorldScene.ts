@@ -25,6 +25,7 @@ import {
 } from './worldBuilder';
 import {
   createProceduralTextures,
+  makeStationBadgeTexture,
   ProceduralTextureSet,
   updateStudioMonitorTexture,
 } from './textures';
@@ -166,17 +167,135 @@ export function mountCommWorldScene(
 
   const tower = town.equipmentMeshes.get('antenna-tower')!;
   const apex = new THREE.Vector3();
-  const barrier = new THREE.Mesh(new THREE.BoxGeometry(6, 22, 12),
-    new THREE.MeshStandardMaterial({color: '#b45309', transparent: true, opacity: 0.8}));
+
+  // Procedural Atmospheric Sky Dome (gradient + soft sun disc + horizon haze)
+  const skyDomeGeo = new THREE.SphereGeometry(240, 32, 20);
+  const skyDomeMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      topColor: { value: new THREE.Color('#4a8fd4') },
+      horizonColor: { value: new THREE.Color('#d8eaf6') },
+      sunDir: { value: new THREE.Vector3(55, 78, 42).normalize() },
+    },
+    vertexShader: `
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 topColor;
+      uniform vec3 horizonColor;
+      uniform vec3 sunDir;
+      varying vec3 vWorldPos;
+      void main() {
+        vec3 dir = normalize(vWorldPos);
+        float h = pow(clamp(dir.y, 0.0, 1.0), 0.58);
+        vec3 col = mix(horizonColor, topColor, h);
+        float sunDot = max(dot(dir, sunDir), 0.0);
+        col += vec3(1.0, 0.94, 0.78) * pow(sunDot, 18.0) * 0.32;
+        col += vec3(1.0, 0.98, 0.9) * smoothstep(0.996, 0.9992, sunDot) * 0.85;
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  const skyDome = new THREE.Mesh(skyDomeGeo, skyDomeMat);
+  scene.add(skyDome);
+
+  // Soft Drifting Layered Clouds
+  const cloudsGroup = new THREE.Group();
+  const cloudSprites: { sprite: THREE.Sprite; baseX: number; speed: number }[] = [];
+  const cloudConfigs: [number, number, number, number, number, number][] = [
+    [-75, 58, -55, 34, 15, 1.1],
+    [15, 66, -72, 42, 18, 0.85],
+    [82, 54, -22, 32, 14, 1.3],
+    [-40, 62, 65, 38, 16, 0.95],
+    [52, 68, 55, 36, 15, 0.75],
+    [-12, 60, -25, 28, 12, 1.15],
+  ];
+  for (const [cx, cy, cz, sx, sy, spd] of cloudConfigs) {
+    const cMat = new THREE.SpriteMaterial({
+      map: textures.cloudMap,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      fog: false,
+    });
+    const sp = new THREE.Sprite(cMat);
+    sp.position.set(cx, cy, cz);
+    sp.scale.set(sx, sy, 1);
+    cloudsGroup.add(sp);
+    cloudSprites.push({ sprite: sp, baseX: cx, speed: spd });
+  }
+  scene.add(cloudsGroup);
+
+  // Composite Concrete & Steel RF Shielding Barrier (replaces plain translucent box)
+  const barrier = new THREE.Group();
+  const wallMat = new THREE.MeshStandardMaterial({
+    map: textures.barrierMap,
+    roughness: 0.78,
+    metalness: 0.15,
+  });
+  const steelMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.42, metalness: 0.78 });
+  const barrierCore = new THREE.Mesh(new THREE.BoxGeometry(5.2, 22, 12), wallMat);
+  barrierCore.castShadow = true;
+  barrierCore.receiveShadow = true;
+  barrier.add(barrierCore);
+  for (const bz of [-4.8, 0, 4.8]) {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(6.0, 22.4, 0.65), steelMat);
+    beam.position.set(0, 0, bz);
+    beam.castShadow = true;
+    barrier.add(beam);
+  }
+  const barrierCap = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.55, 12.6), steelMat);
+  barrierCap.position.y = 11.15;
+  barrier.add(barrierCap);
+  const beaconMatWarn = new THREE.MeshStandardMaterial({ color: '#f59e0b', emissive: '#f59e0b', emissiveIntensity: 1.2 });
+  for (const bz of [-5.2, 5.2]) {
+    const bLight = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 10), beaconMatWarn);
+    bLight.position.set(0, 11.75, bz);
+    barrier.add(bLight);
+  }
+
+  // Detailed Competing City Station Masts with concrete pad, dipole crossarms & floating frequency badges
   const masts = new THREE.Group();
+  const badgeTextures: THREE.CanvasTexture[] = [];
+  const mastSteelMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.82, roughness: 0.32 });
+  const mastRedMat = new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.48, metalness: 0.35 });
+  const padMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.9 });
   for (const station of stations) {
     const y = terrainHeightAt(station.x, station.z);
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.55, 18, 8),
-      new THREE.MeshStandardMaterial({color: '#475569'}));
-    mast.position.set(station.x, y + 9, station.z);
-    const light = new THREE.Mesh(new THREE.SphereGeometry(0.85), new THREE.MeshBasicMaterial({color: '#06b6d4'}));
-    light.position.set(station.x, y + 18, station.z);
-    masts.add(mast, light);
+    const g = new THREE.Group();
+    g.position.set(station.x, y, station.z);
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.6, 3.2), padMat);
+    pad.position.y = 0.3;
+    pad.receiveShadow = true;
+    const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.62, 10, 6), mastRedMat);
+    lower.position.y = 5.4;
+    lower.castShadow = true;
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.32, 8, 6), mastSteelMat);
+    upper.position.y = 14.2;
+    upper.castShadow = true;
+    const cross1 = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.14, 0.14), mastSteelMat);
+    cross1.position.y = 16.5;
+    const cross2 = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 0.12), mastSteelMat);
+    cross2.position.y = 14.8;
+    const light = new THREE.Mesh(
+      new THREE.SphereGeometry(0.65, 12, 12),
+      new THREE.MeshBasicMaterial({ color: '#06b6d4' })
+    );
+    light.position.y = 18.6;
+    const badgeTex = makeStationBadgeTexture(station.name, `${(station.hz / 1000).toFixed(0)} kHz`);
+    badgeTextures.push(badgeTex);
+    const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTex, transparent: true, depthWrite: false }));
+    badge.position.set(0, 21.8, 0);
+    badge.scale.set(11.5, 2.85, 1);
+    g.add(pad, lower, upper, cross1, cross2, light, badge);
+    masts.add(g);
   }
   // Polar field magnitude revolved around the antenna boresight.
   const lobe = new THREE.SphereGeometry(1, 40, 24);
@@ -464,13 +583,15 @@ export function mountCommWorldScene(
     // X-Ray showcase toggle
     xray.group.visible = snap.xrayMode;
     xrayLight.visible = snap.xrayMode;
+    skyDome.visible = !snap.xrayMode;
+    cloudsGroup.visible = !snap.xrayMode;
     xray.setExplodeFactor(snap.xrayMode ? 0.8 : 0.0, snap.xrayStageId);
     if (snap.xrayMode) {
       scene.background = new THREE.Color('#0f131a');
       scene.fog = new THREE.FogExp2('#0f131a', 0.002);
     } else {
       scene.background = skyColor;
-      scene.fog = new THREE.FogExp2('#c8dff0', 0.0052);
+      scene.fog = new THREE.FogExp2('#d8eaf6', 0.0046);
     }
 
     // Visibility layers
@@ -660,6 +781,13 @@ export function mountCommWorldScene(
     town.equipmentDialKnobs.forEach((k, i) => {
       k.rotation.y = (currentSnap.params.fcHz / 1000 + i) * 0.6;
     });
+    if (cloudsGroup.visible) {
+      for (const cl of cloudSprites) {
+        const span = 220;
+        const wrapped = ((((cl.baseX + elapsed * cl.speed) + span * 0.5) % span) + span) % span - span * 0.5;
+        cl.sprite.position.x = wrapped;
+      }
+    }
 
     // 4. Conceptual EM Wavefront Rings modulated by scheme & TX power
     if (waveGroup.visible) {
@@ -859,12 +987,23 @@ export function mountCommWorldScene(
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       controls.dispose();
-      for (const object of [pattern, barrier, ...masts.children]) {
-        if (object instanceof THREE.Mesh) {
-          object.geometry.dispose();
-          object.material.dispose();
-        }
+      for (const object of [pattern, skyDome]) {
+        object.geometry.dispose();
+        object.material.dispose();
       }
+      for (const grp of [barrier, masts, cloudsGroup]) {
+        grp.traverse((child) => {
+          if (child instanceof THREE.Mesh) {
+            child.geometry.dispose();
+            const mat = child.material;
+            if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+            else mat.dispose();
+          } else if (child instanceof THREE.Sprite) {
+            child.material.dispose();
+          }
+        });
+      }
+      badgeTextures.forEach((t) => t.dispose());
       textures.dispose();
       envTex.dispose();
       heatTex.dispose();

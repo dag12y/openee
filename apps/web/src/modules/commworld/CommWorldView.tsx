@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CommandPanel } from '../../ai/CommandPanel';
 import { CommandSession } from './ai/controller';
 import {
+  Activity,
+  BarChart3,
   Camera,
   ChevronDown,
   ChevronLeft,
@@ -9,6 +11,7 @@ import {
   ChevronUp,
   Compass,
   FlaskConical,
+  Headphones,
   Home,
   Layers,
   Map as MapIcon,
@@ -19,7 +22,9 @@ import {
   RotateCcw,
   Route,
   ScanEye,
+  SlidersHorizontal,
   Square,
+  Trophy,
   Upload,
   Volume2,
   X,
@@ -127,6 +132,8 @@ export const CommWorldView: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [snap, setSnap] = useState<CommWorldSnapshot>(() => commWorldStore.getState());
+  const snapRef = useRef<CommWorldSnapshot>(snap);
+  snapRef.current = snap;
   const [dockOpen, setDockOpen] = useState<boolean>(true);
   const [dockTab, setDockTab] = useState<DockTab>('explore');
   const [layersOpen, setLayersOpen] = useState<boolean>(false);
@@ -454,11 +461,11 @@ export const CommWorldView: React.FC = () => {
     }`;
 
   return (
-    <div data-reception={streaming ? "live" : "preview"} className="relative w-full h-[100dvh] overflow-hidden bg-[#c8dff0] select-none font-sans text-[var(--ink)]">
+    <div data-reception={streaming ? "live" : "preview"} className="relative w-full h-[100dvh] overflow-hidden bg-[#c8dff0] font-sans text-[var(--ink)]">
       {/* Isolated 3D WebGL canvas host (zero React children or overlays inside) */}
       <div
         ref={canvasMountRef}
-        className="absolute inset-0 w-full h-full"
+        className="absolute inset-0 w-full h-full select-none"
         aria-label="CommWorld interactive 3D radio communication town"
       />
 
@@ -488,14 +495,14 @@ export const CommWorldView: React.FC = () => {
         </div>
       )}
 
-      {/* Top-Left Title & Minimal Telemetry Strip (solid surface, zero backdrop-filter) */}
-      <div className="absolute top-3 left-3 z-20 flex flex-col gap-1.5 w-[min(360px,calc(100vw-24px))] pointer-events-auto">
-        <div className="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--panel)] px-3 py-2 shadow-sm">
+      {/* Single Left Vertical Stack: offset below fixed global Discover dock */}
+      <div className="absolute top-[54px] sm:top-[58px] left-3 z-30 flex flex-col gap-2 w-[min(360px,calc(100vw-24px))] max-h-[calc(100dvh-296px)] pointer-events-none">
+        <div className="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--panel)] px-3 py-2 shadow-sm pointer-events-auto">
           <div className="flex flex-col flex-1 min-w-0 pr-2 border-r border-[var(--border)]">
             <span className="text-[12px] font-bold tracking-tight text-[var(--ink)] leading-tight">
               CommWorld 3D
             </span>
-            <span className="text-[10px] font-mono text-[var(--muted)] leading-tight truncate">
+            <span className="text-[10px] font-mono text-[var(--muted)] leading-tight truncate tabular-nums">
               {snap.params.scheme} · {fmtFreq(snap.params.fcHz)} · {activeReceiver.shortName}{' '}
               <strong style={{ color: activeProp.colorHex }}>
                 {activeProp.snrDb.toFixed(1)} dB
@@ -518,7 +525,7 @@ export const CommWorldView: React.FC = () => {
           </a>
           <button
             type="button"
-            onClick={() => { setTask([-1,-1]); commWorldStore.reset(); }}
+            onClick={() => { setTask([-1, -1]); commWorldStore.reset(); }}
             className="inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--raised)] p-1 text-[var(--ink)] hover:opacity-85 cursor-pointer"
             title="Reset CommWorld simulation"
             aria-label="Reset CommWorld simulation"
@@ -527,12 +534,12 @@ export const CommWorldView: React.FC = () => {
           </button>
         </div>
 
-        {/* Conceptual wavefront disclaimer & active coverage legend */}
+        {/* Active coverage legend (clearly scoped to Studio link) */}
         {snap.layers.coverageMap && !snap.xrayMode && (
-          <div className="rounded border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1.5 shadow-sm text-[10px] font-mono text-[var(--ink-secondary)]">
+          <div className="rounded border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1.5 shadow-sm text-[10px] font-mono text-[var(--ink-secondary)] pointer-events-auto">
             <div className="flex items-center justify-between gap-2 mb-1">
-              <span className="font-semibold text-[var(--ink)]">SNR Coverage Map</span>
-              <span className="text-[var(--muted)]">{activeProp.rxPowerDbm.toFixed(0)} dBm</span>
+              <span className="font-semibold text-[var(--ink)]">SNR Coverage Map (Studio)</span>
+              <span className="text-[var(--muted)] tabular-nums">RX {activeProp.rxPowerDbm.toFixed(0)} dBm</span>
             </div>
             <div className="flex items-center gap-2 text-[9.5px] whitespace-nowrap">
               <span className="inline-flex items-center gap-1"><i className="w-2 h-2 rounded-xs bg-[#10b981] inline-block" />≥20</span>
@@ -542,109 +549,25 @@ export const CommWorldView: React.FC = () => {
             </div>
           </div>
         )}
-      </div>
 
-      <CommandPanel target={commands} coverage={snap.layers.coverageMap && !snap.xrayMode} onChange={() => {
-        setProbe(null);
-        const next = commWorldStore.getState();
-        if (next.activeExperimentId === 'am-overmodulation' && next !== snap) {
-          setDockOpen(true);
-          setDockTab('mod');
-        }
-      }} />
-
-      {/* Top-Right Minimap & Layers/Quality Control */}
-      <div className="absolute top-[74px] sm:top-3 right-3 z-20 flex flex-col items-end gap-1.5 pointer-events-auto">
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setLayersOpen((o) => !o)}
-            className={statusBtnCls(layersOpen)}
-          >
-            <Layers className="w-3.5 h-3.5" /> Layers
-          </button>
-          <button
-            type="button"
-            onClick={() => setMinimapOpen((o) => !o)}
-            className={statusBtnCls(minimapOpen)}
-            title="Toggle world minimap"
-          >
-            <MapIcon className="w-3.5 h-3.5" /> Map
-          </button>
+        <div className="flex items-start justify-between gap-2">
+          <CommandPanel
+            inline
+            target={commands}
+            onChange={() => {
+              setProbe(null);
+              const next = commWorldStore.getState();
+              if (next.activeExperimentId === 'am-overmodulation' && next !== snapRef.current) {
+                setDockOpen(true);
+                setDockTab('mod');
+              }
+            }}
+          />
         </div>
-
-        {layersOpen && (
-          <div className="w-[238px] rounded-md border border-[var(--border)] bg-[var(--panel)] p-3 shadow-md space-y-2.5 text-[11px]">
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-[var(--ink)]">Visualization Layers</span>
-              <button
-                type="button"
-                onClick={() => setLayersOpen(false)}
-                className="text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-                aria-label="Close layers menu"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-            <div className="space-y-1.5">
-              {LAYER_OPTIONS.map(({ key, label }) => (
-                <label key={key} className="flex items-center justify-between gap-2 cursor-pointer text-[var(--ink-secondary)]">
-                  <span>{label}</span>
-                  <input
-                    type="checkbox"
-                    checked={snap.layers[key]}
-                    onChange={(e) => commWorldStore.updateLayers({ [key]: e.target.checked })}
-                    className="accent-[var(--action)] cursor-pointer"
-                  />
-                </label>
-              ))}
-            </div>
-            <div className="border-t border-[var(--border)] pt-2">
-              <span className="block text-[10px] font-mono uppercase text-[var(--muted)] mb-1">
-                Graphics Quality
-              </span>
-              <div className="grid grid-cols-3 gap-1">
-                {QUALITY_LEVELS.map((q) => (
-                  <button
-                    key={q.id}
-                    type="button"
-                    onClick={() => commWorldStore.patch({ graphicsQuality: q.id })}
-                    className={`rounded border py-1 text-[10px] font-semibold cursor-pointer ${
-                      snap.graphicsQuality === q.id
-                        ? 'bg-[var(--action)] text-[var(--on-action)] border-[var(--action)]'
-                        : 'bg-[var(--raised)] text-[var(--ink)] border-[var(--border)]'
-                    }`}
-                  >
-                    {q.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <p className="text-[9.5px] leading-snug text-[var(--muted)] border-t border-[var(--border)] pt-2">
-              Note: Expanding rings are conceptual visualizations of electromagnetic wave propagation.
-            </p>
-          </div>
-        )}
-
-        {minimapOpen && !snap.xrayMode && (
-          <div className="rounded-md border border-[var(--border)] bg-[var(--panel)] p-1.5 shadow-sm">
-            <WorldMinimap
-              params={snap.params}
-              world={snap.world}
-              activeReceiverId={snap.activeReceiverId}
-              carPos={carPos}
-              cameraPos={camPos}
-              showCoverage={snap.layers.coverageMap}
-              onJumpToXZ={(x, z) => controllerRef.current?.jumpCameraToWorldXZ(x, z)}
-              onSelectReceiver={selectReceiver}
-            />
-          </div>
-        )}
-      </div>
 
       {/* Contextual Inspector Drawer (Equipment / Follow the Signal / X-Ray / Terrain Probe) */}
       {(journeyStage || xrayStageInfo || selectedEquipment || probe) && (
-        <aside className="absolute left-3 top-[162px] z-30 w-[328px] max-w-[calc(100vw-24px)] max-h-[max(130px,calc(100dvh-430px))] overflow-y-auto rounded-md border border-[var(--border)] bg-[var(--panel)] p-3 shadow-md space-y-2.5 text-[11.5px]">
+        <aside className="pointer-events-auto min-h-0 flex-1 overflow-y-auto w-[min(328px,calc(100vw-24px))] rounded-md border border-[var(--border)] bg-[var(--panel)] p-3 shadow-md space-y-2.5 text-[11.5px]">
           {journeyStage && (() => {
             const wf = getJourneyWaveform(journeyStage.signalKind);
             return (
@@ -796,11 +719,12 @@ export const CommWorldView: React.FC = () => {
               {stageDetails(xrayStageInfo.output)}
               <button
                 type="button"
+                aria-pressed={playingKind === 'recovered'}
                 onClick={handlePlayRecovered}
                 className={`${statusBtnCls(playingKind === 'recovered')} w-full justify-center`}
               >
                 <Volume2 className="w-3.5 h-3.5" />
-                {playingKind === 'recovered' ? 'Stop Receiver Audio' : `Play ${activeReceiver.shortName} Audio`}
+                {playingKind === 'recovered' ? 'Stop Audio' : `Play ${activeReceiver.shortName} Audio`}
               </button>
             </>
           )}
@@ -915,6 +839,101 @@ export const CommWorldView: React.FC = () => {
           )}
         </aside>
       )}
+      </div>
+
+      {/* Top-Right Minimap & Layers/Quality Control (aligned with Discover on mobile & desktop) */}
+      <div className="absolute top-2.5 sm:top-3 right-3 z-40 flex flex-col items-end gap-1.5 pointer-events-auto">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            aria-pressed={layersOpen}
+            onClick={() => setLayersOpen((o) => !o)}
+            className={statusBtnCls(layersOpen)}
+          >
+            <Layers className="w-3.5 h-3.5" /> Layers
+          </button>
+          <span className="hidden sm:inline-flex">
+            <button
+              type="button"
+              aria-pressed={minimapOpen}
+              onClick={() => setMinimapOpen((o) => !o)}
+              className={statusBtnCls(minimapOpen)}
+              title="Toggle world minimap"
+            >
+              <MapIcon className="w-3.5 h-3.5" /> Map
+            </button>
+          </span>
+        </div>
+
+        {layersOpen && (
+          <div className="w-[238px] max-h-[calc(100dvh-260px)] overflow-y-auto rounded-md border border-[var(--border)] bg-[var(--panel)] p-3 shadow-md space-y-2.5 text-[11px]">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-[var(--ink)]">Visualization Layers</span>
+              <button
+                type="button"
+                onClick={() => setLayersOpen(false)}
+                className="text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+                aria-label="Close layers menu"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              {LAYER_OPTIONS.map(({ key, label }) => (
+                <label key={key} className="flex items-center justify-between gap-2 cursor-pointer text-[var(--ink-secondary)]">
+                  <span>{label}</span>
+                  <input
+                    type="checkbox"
+                    checked={snap.layers[key]}
+                    onChange={(e) => commWorldStore.updateLayers({ [key]: e.target.checked })}
+                    className="accent-[var(--action)] cursor-pointer"
+                  />
+                </label>
+              ))}
+            </div>
+            <div className="border-t border-[var(--border)] pt-2">
+              <span className="block text-[10px] font-mono uppercase text-[var(--muted)] mb-1">
+                Graphics Quality
+              </span>
+              <div className="grid grid-cols-3 gap-1">
+                {QUALITY_LEVELS.map((q) => (
+                  <button
+                    key={q.id}
+                    type="button"
+                    aria-pressed={snap.graphicsQuality === q.id}
+                    onClick={() => commWorldStore.patch({ graphicsQuality: q.id })}
+                    className={`rounded border py-1 text-[10px] font-semibold cursor-pointer ${
+                      snap.graphicsQuality === q.id
+                        ? 'bg-[var(--action)] text-[var(--on-action)] border-[var(--action)]'
+                        : 'bg-[var(--raised)] text-[var(--ink)] border-[var(--border)]'
+                    }`}
+                  >
+                    {q.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="text-[9.5px] leading-snug text-[var(--muted)] border-t border-[var(--border)] pt-2">
+              Note: Expanding rings are conceptual visualizations of electromagnetic wave propagation.
+            </p>
+          </div>
+        )}
+
+        {minimapOpen && !layersOpen && !snap.xrayMode && (
+          <div className="rounded-md border border-[var(--border)] bg-[var(--panel)] p-1.5 shadow-sm hidden sm:block">
+            <WorldMinimap
+              params={snap.params}
+              world={snap.world}
+              activeReceiverId={snap.activeReceiverId}
+              carPos={carPos}
+              cameraPos={camPos}
+              showCoverage={snap.layers.coverageMap}
+              onJumpToXZ={(x, z) => controllerRef.current?.jumpCameraToWorldXZ(x, z)}
+              onSelectReceiver={selectReceiver}
+            />
+          </div>
+        )}
+      </div>
 
       {/* Collapsible Bottom Control Dock (no backdrop-filter, no pulsating dots) */}
       <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 w-[min(1120px,calc(100vw-24px))] pointer-events-auto">
@@ -926,12 +945,12 @@ export const CommWorldView: React.FC = () => {
                 [
                   { id: 'explore', label: 'Explore', icon: Compass },
                   { id: 'tx', label: 'TX & Audio', icon: Mic },
-                  { id: 'mod', label: 'Modulation', icon: Radio },
-                  { id: 'rx', label: 'Receivers', icon: Volume2 },
+                  { id: 'mod', label: 'Modulation', icon: Activity },
+                  { id: 'rx', label: 'Receivers', icon: Headphones },
                   { id: 'stations', label: 'Stations', icon: Radio },
-                  { id: 'world', label: 'Environment', icon: Layers },
-                  { id: 'monitor', label: 'Monitor', icon: MapIcon },
-                  { id: 'challenges', label: 'Challenges', icon: FlaskConical },
+                  { id: 'world', label: 'Environment', icon: SlidersHorizontal },
+                  { id: 'monitor', label: 'Monitor', icon: BarChart3 },
+                  { id: 'challenges', label: 'Challenges', icon: Trophy },
                   { id: 'experiments', label: 'Experiments', icon: FlaskConical },
                   { id: 'journey', label: 'Journey', icon: Route },
                 ] as const
@@ -1001,7 +1020,14 @@ export const CommWorldView: React.FC = () => {
               {dockTab === 'world' && <WorldControls w={snap.world}/>}
               {dockTab === 'monitor' && <Monitor scope={scope} r={settings} rx={activeReceiver.shortName} live={streaming}/>}
               {dockTab === 'challenges' && <ChallengePanel s={snap} task={task} setTask={setTask}/>}
-              {dockTab !== 'tx' && (loading || audioMsg) && <p role="status">{loading ? playback : audioMsg}</p>}
+              {dockTab !== 'tx' && (loading || audioMsg) && (
+                <div
+                  role="status"
+                  className="mb-2 rounded border border-[var(--border)] bg-[var(--raised)] px-2.5 py-1 text-[10px] font-mono text-[var(--ink-secondary)]"
+                >
+                  {loading ? playback : audioMsg}
+                </div>
+              )}
               {dockTab === 'explore' && (
                 <div className="space-y-2.5">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -1012,6 +1038,7 @@ export const CommWorldView: React.FC = () => {
                       <button
                         key={m.id}
                         type="button"
+                        aria-pressed={snap.cameraMode === m.id && !snap.xrayMode}
                         onClick={() => commWorldStore.patch({ xrayMode: false, cameraMode: m.id })}
                         className={statusBtnCls(snap.cameraMode === m.id && !snap.xrayMode)}
                       >
@@ -1027,6 +1054,7 @@ export const CommWorldView: React.FC = () => {
                       <button
                         key={t.id}
                         type="button"
+                        aria-pressed={snap.focusTargetId === t.id && !snap.xrayMode}
                         onClick={() => {
                           if (t.id === 'presenter-mic' || t.id === 'modulator') {
                             commWorldStore.updateLayers({ stationCutaway: true });
@@ -1050,6 +1078,18 @@ export const CommWorldView: React.FC = () => {
                         ? 'WASD / Arrows walk · Q/E height'
                         : 'Drag orbit · Scroll zoom · Click terrain to probe SNR'}
                     </span>
+                  </div>
+                  {/* Quick actions exposed cleanly on narrow screens where header buttons hide */}
+                  <div className="flex sm:hidden flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--border)]">
+                    <button type="button" aria-pressed={snap.journeyActive} onClick={() => goToJourneyStage(0)} className={statusBtnCls(snap.journeyActive)}>
+                      Follow Signal
+                    </button>
+                    <button type="button" onClick={enterStation} className={statusBtnCls(false)}>
+                      Station
+                    </button>
+                    <button type="button" aria-pressed={snap.xrayMode} onClick={() => (snap.xrayMode ? commWorldStore.patch({ xrayMode: false }) : openXRay())} className={statusBtnCls(snap.xrayMode)}>
+                      X-Ray
+                    </button>
                   </div>
                 </div>
               )}
@@ -1128,8 +1168,10 @@ export const CommWorldView: React.FC = () => {
 
                     <label className="space-y-1">
                       <div className="flex justify-between font-mono text-[10px]">
-                        <span className="text-[var(--muted)]">Noise level</span>
-                        <strong>{snap.params.noiseLevel.toFixed(3)}</strong>
+                        <span className="text-[var(--muted)]">Noise σ</span>
+                        <strong className="tabular-nums">
+                          {snap.params.noiseLevel.toFixed(3)} ({activeProp.noiseFloorDbm.toFixed(0)} dBm)
+                        </strong>
                       </div>
                       <input
                         type="range"
@@ -1207,8 +1249,8 @@ export const CommWorldView: React.FC = () => {
 
                       <label className="space-y-0.5">
                         <div className="flex justify-between font-mono text-[10px]">
-                          <span className="text-[var(--muted)]">Aₘ / A꜀</span>
-                          <strong>{snap.params.AmV.toFixed(1)}/{snap.params.AcV.toFixed(1)}V</strong>
+                          <span className="text-[var(--muted)]">Aₘ</span>
+                          <strong className="tabular-nums">{snap.params.AmV.toFixed(1)} V</strong>
                         </div>
                         <input
                           type="range"
@@ -1217,6 +1259,22 @@ export const CommWorldView: React.FC = () => {
                           step={0.1}
                           value={snap.params.AmV}
                           onChange={(e) => commWorldStore.updateParams({ AmV: Number(e.target.value) })}
+                          className="w-full accent-[var(--action)] cursor-pointer"
+                        />
+                      </label>
+
+                      <label className="space-y-0.5">
+                        <div className="flex justify-between font-mono text-[10px]">
+                          <span className="text-[var(--muted)]">A꜀</span>
+                          <strong className="tabular-nums">{snap.params.AcV.toFixed(1)} V</strong>
+                        </div>
+                        <input
+                          type="range"
+                          min={0.5}
+                          max={3.0}
+                          step={0.1}
+                          value={snap.params.AcV}
+                          onChange={(e) => commWorldStore.updateParams({ AcV: Number(e.target.value) })}
                           className="w-full accent-[var(--action)] cursor-pointer"
                         />
                       </label>
