@@ -4,8 +4,9 @@ import * as ort from 'onnxruntime-web/webgpu';
 import wasmURL from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
 import { parseDesign, referenceRows } from './circuit-plan';
 import { download } from './inference';
+import { sandboxQwenRoot } from './sandbox-qwen-release';
 
-const root = '/assets/sandbox-qwen-v2/';
+const root = sandboxQwenRoot;
 const status = (status: string) => self.postMessage({ status });
 const layers = 24;
 const keys = Array.from({ length: layers }, (_, i) => ['k' + i, 'v' + i]).flat();

@@ -28,13 +28,16 @@ test('Draw actual editable circuits, preserve work, simulate and undo', {timeout
     await send('Draw me a circuit');
     await page.getByText(/Which circuit/).waitFor();
     assert.equal(await saved(), null);
-    assert.deepEqual(modelRequests, []);
+    assert.equal(modelRequests.length, 1);
+    assert.match(modelRequests[0], /sandbox\.json$/);
     await send('Draw a voltage divider with R1 = 1 kΩ and R2 = 2 kΩ and a 9 V battery');
     await page.getByText(/Drew Voltage divider/).waitFor();
     await page.waitForFunction(() => [...document.querySelectorAll('g.cs-comp')].some(c =>
       c.textContent.includes('VM1') && /6\.0+\s*V/.test(c.textContent)));
-    assert.equal(modelRequests.length, 4);
-    assert.ok(modelRequests.every(url=>url.startsWith(origin+'/assets/circuit-ai-v1/')));
+    const compactRequests = modelRequests.filter(url=>url.includes('/assets/circuit-ai-v1/'));
+    assert.equal(compactRequests.length, 4);
+    assert.ok(compactRequests.every(url=>url.startsWith(origin+'/assets/circuit-ai-v1/')));
+    assert.ok(modelRequests.filter(url=>url.includes('huggingface.co')).every(url=>url.includes('sandbox.json')));
     // The CommWorld panel creates a separate worker and should use the cached assets.
     await page.route('**/circuit-ai-v1/*', route=>route.abort());
     await page.route('**/*.wasm', route=>route.abort());
@@ -58,7 +61,8 @@ test('Draw actual editable circuits, preserve work, simulate and undo', {timeout
     await open();
     await send('Draw my current transmitter');
     await page.getByText(/Used the AM preset/).waitFor();
-    assert.equal(modelRequests.length, 4);
+    assert.equal(modelRequests.filter(url=>url.includes('/assets/circuit-ai-v1/')).length, 4);
+    assert.ok(modelRequests.filter(url=>url.includes('huggingface.co')).every(url=>url.includes('sandbox.json')));
     const transmitter = await saved();
     assert.deepEqual(transmitter.components.slice(0,5), original.components);
     assert.equal(transmitter.components.find(c => c.params.label === 'Vc').params.frequency, 10000);

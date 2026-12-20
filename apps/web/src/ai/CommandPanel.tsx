@@ -4,6 +4,7 @@ import type { CommandTarget, Prediction } from './commands';
 import { insertDrawing } from './circuit-bridge';
 import { parseDrawing, drawingExamples } from './draw';
 import { modelRoot } from './release';
+import { sandboxQwenRoot } from './sandbox-qwen-release';
 
 const initialStatus = 'Local AI · 5 MB circuit or 38 MB simulation + shared runtime';
 const button = 'cursor-pointer rounded-md border border-[var(--border)] bg-[var(--raised)] px-2 py-1.5 text-left hover:border-[var(--action)] disabled:opacity-50';
@@ -27,8 +28,8 @@ export function CommandPanel({ target, onChange, coverage, lab, sandbox }: {
   useEffect(() => {
     if (!sandbox || !open || available) return;
     const abort = new AbortController();
-    // Only a local export with a manifest enables this experiment.
-    fetch('/assets/sandbox-qwen-v2/sandbox.json', { signal: abort.signal, credentials: 'omit' })
+    // Check the pinned public manifest. The larger model remains opt-in.
+    fetch(sandboxQwenRoot + 'sandbox.json', { signal: abort.signal, credentials: 'omit' })
       .then(response => response.ok ? response.json() : null)
       .then(info => { if (!abort.signal.aborted && info?.base === 'Qwen/Qwen2.5-0.5B-Instruct') setAvailable(true); })
       .catch(() => {});

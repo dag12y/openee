@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import { chromium } from 'playwright-core';
-import { preview } from 'vite';
+import { createServer } from 'vite';
 
-const exported = existsSync(new URL('../../../dist/assets/sandbox-qwen-v2/sandbox.onnx', import.meta.url));
+const root = '/assets/sandbox-qwen-v2/';
 
 test('Qwen stays opt-in and confined to Circuit Sandbox', {timeout:260000}, async () => {
-  const server = await preview({preview:{host:'127.0.0.1',port:0}});
+  process.env.VITE_OPENEE_SANDBOX_QWEN_ROOT = root;
+  const server = await createServer({server:{host:'127.0.0.1',port:0}});
+  await server.listen();
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',
     args:['--enable-unsafe-swiftshader']});
   try {
@@ -15,7 +16,7 @@ test('Qwen stays opt-in and confined to Circuit Sandbox', {timeout:260000}, asyn
     const page = await browser.newPage({viewport:{width:1280,height:860}});
     const fetched = [], errors = [];
     page.on('request', req => {
-      if (req.url().includes('/assets/sandbox-qwen-v2/')) fetched.push(req.url().split('/').at(-1));
+      if (req.url().includes(root)) fetched.push(req.url().split('/').at(-1));
     });
     page.on('pageerror', e => errors.push(e.message));
     const open = async slug => {
@@ -29,13 +30,9 @@ test('Qwen stays opt-in and confined to Circuit Sandbox', {timeout:260000}, asyn
       assert.equal(await toggle.count(),0);
       assert.deepEqual(fetched,[]);
     }
-    const manifest = page.waitForResponse(r=>r.url().endsWith('/sandbox-qwen-v2/sandbox.json'));
+    const manifest = page.waitForResponse(r=>r.url().endsWith(root+'sandbox.json'));
     await open('circuit-sandbox');
     await manifest;
-    if (!exported) {
-      assert.equal(await toggle.count(),0);
-      return;
-    }
     await toggle.waitFor();
     assert.equal(await toggle.isChecked(),false);
     assert.deepEqual(fetched,['sandbox.json']);
@@ -70,6 +67,7 @@ test('Qwen stays opt-in and confined to Circuit Sandbox', {timeout:260000}, asyn
     assert.deepEqual(errors,[]);
   } finally {
     await browser.close();
-    await new Promise(resolve=>server.httpServer.close(resolve));
+    await server.close();
+    delete process.env.VITE_OPENEE_SANDBOX_QWEN_ROOT;
   }
 });
