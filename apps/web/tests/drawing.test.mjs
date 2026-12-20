@@ -152,7 +152,7 @@ test('rectification wording and circuit suffixes preserve topology and option va
     assert.throws(() => req.validate({label:'rlc', confidence:1}));
   }
   for (const wording of ['full wave rectification', 'full rectification', 'full rectfification',
-    'full  rectifcation', 'fullwave rectifier', 'full-wave rectifier']) {
+    'full  rectifcation', 'fullwave rectifier', 'full-wave rectifier', 'full recitfier']) {
     const command = 'Draw me ' + wording + ' circuit';
     assert.equal(parseDrawing(command).input, 'draw me full wave rectifier circuit');
     assert.equal(generate(command).components.filter(c => c.type === 'diode').length, 4);

@@ -65,7 +65,7 @@ export function validatePlan(d: Design, rows: unknown): CircuitPlan {
 // qualifiers (e.g. centre-tapped), units or additional instructions.
 export function normalizeRectifier(input: string) {
   return input.replace(
-    /\b(?:(half|full)(?:[ ‑–-]?wave)? ?)?(?:rectifi?er|rec(?:ti?|it)f[if]{0,3}cation)\b/g,
+    /\b(?:(half|full)(?:[ ‑–-]?wave)? ?)?rec(?:ti?|it)f(?:i?er|[if]{0,3}cation)\b/g,
     (_, cycle?: string) => cycle ? `${cycle} wave rectifier` : 'rectifier',
   );
 }

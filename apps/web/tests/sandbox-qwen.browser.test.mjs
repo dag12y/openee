@@ -47,13 +47,19 @@ test('Qwen stays opt-in and confined to Circuit Sandbox', {timeout:260000}, asyn
       await messages.nth(n).waitFor({state:'attached',timeout:190000});
       return messages.first().innerText();
     };
-    assert.match(await send('Draw me full wave rectification circuit'),/Drew Full-wave bridge rectifier/);
+    assert.match(await send('make me a full recitfier circuit'),/Drew Full-wave bridge rectifier/);
     await page.getByText(/Sandbox Qwen · WASM/).waitFor();
     const count = () => page.evaluate(() => JSON.parse(localStorage.getItem('openee-circuit-autosave'))
       .components.filter(c=>c.type==='diode').length);
     assert.equal(await count(),4);
     assert.match(await send('add capacitor to smooth it'),/Added 100 µF across the load/);
     assert.equal(await count(),4);
+    assert.match(await send('replace the voltmeter by oscilloscope'),/Replaced VM1 with Oscilloscope/);
+    const doc = await page.evaluate(() => JSON.parse(localStorage.getItem('openee-circuit-autosave')));
+    assert.ok(!doc.components.some(c=>c.type==='voltmeter'));
+    const scope = doc.components.find(c=>c.type==='oscilloscope');
+    assert.deepEqual(doc.wires.flatMap(w=>[w.from,w.to]).filter(e=>e.componentId===scope.id)
+      .map(e=>e.pinId).sort(), ['ch1','gnd']);
     assert.match(await send('draw me recitfifcation circuit'),/Drew Transformer & Rectifier LED Load/);
     await page.getByText(/Sandbox Qwen · WASM/).waitFor();
     assert.equal(await count(),5);
