@@ -136,6 +136,11 @@ test('unsafe plans and ambiguous edits fail without mutating the document',()=>{
   assert.equal(edited.components.find(c=>c.type==='resistor').params.resistance,10000);
   const smooth=editCircuit(edited,parseEdit('Add a capacitor to reduce ripple.'),[]);
   assert.ok(compileCircuitToSpice(smooth.components,smooth.wires).canSimulate);
+  const colloquialEdit=parseEdit('Add capacitor to smooth it.');
+  assert.equal(colloquialEdit?.kind,'smooth');
+  assert.equal(colloquialEdit?.capacitance,100e-6);
+  const colloquial=editCircuit(half,colloquialEdit,[]);
+  assert.ok(compileCircuitToSpice(colloquial.components,colloquial.wires).canSimulate);
   assert.equal(editCircuit(smooth,scope,[]).components.length,half.components.length+2);
 });
 

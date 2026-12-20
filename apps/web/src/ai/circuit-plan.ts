@@ -247,7 +247,7 @@ export function parseEdit(input: string): Edit | undefined {
   if (/^(?:reduce the ripple|smooth the output) with a capacitor$/.test(text))
     return { kind: 'smooth', capacitance: 100e-6 };
   const cap =
-    /^(?:add|put|connect) (?:a )?(?:(\d*\.?\d+) ?([pnmu]f) )?(smoothing )?(?:capacitor|cap)(?:( to reduce ripple)| across (?:the )?(load|r\d+(?:_\d+)?))?$/.exec(
+    /^(?:add|put|connect) (?:a )?(?:(\d*\.?\d+) ?([pnmu]f) )?(smoothing )?(?:capacitor|cap)(?:( to reduce ripple| to smooth (?:it|the output|the ripple))| across (?:the )?(load|r\d+(?:_\d+)?))?$/.exec(
       text,
     );
   if (cap && (cap[3] || cap[4] || cap[5]))

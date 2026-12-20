@@ -52,6 +52,8 @@ test('Qwen stays opt-in and confined to Circuit Sandbox', {timeout:260000}, asyn
     const count = () => page.evaluate(() => JSON.parse(localStorage.getItem('openee-circuit-autosave'))
       .components.filter(c=>c.type==='diode').length);
     assert.equal(await count(),4);
+    assert.match(await send('add capacitor to smooth it'),/Added 100 µF across the load/);
+    assert.equal(await count(),4);
     assert.match(await send('draw me recitfifcation circuit'),/Drew Transformer & Rectifier LED Load/);
     await page.getByText(/Sandbox Qwen · WASM/).waitFor();
     assert.equal(await count(),5);
