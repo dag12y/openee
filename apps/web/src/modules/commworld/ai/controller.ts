@@ -1,4 +1,7 @@
 import vocabulary from '../../../../../../tools/openee-ai/vocabulary.json';
+import { environmentCommand, radioPhrase } from './environment';
+import { reception } from '../broadcast';
+import { tutor } from '../lessons';
 import { COMM_EXPERIMENTS, experimentSnapshot } from '../experiments';
 import {
   commWorldStore, createInitialSnapshot, RECEIVERS,
@@ -145,23 +148,41 @@ export function plan(before: CommWorldSnapshot, clauses: string[], predictions: 
 }
 
 export class CommandSession implements CommandTarget {
+  constructor(private carPosition = () => ({x: 0, z: 22})) {}
+
   circuitContext() {
     return commWorldStore.getState().params;
   }
 
   suggestions() {
-    return ['Draw my current transmitter', 'Show me overmodulation', 'Follow the car', 'Set FM deviation to 3 kHz and increase channel noise'];
+    return ['Why is the radio noisy?', 'Tune in to City Radio', 'Set car speed to 2x', 'Which station is interfering?', 'Draw my current transmitter', 'Show me overmodulation', 'Follow the car', 'Set FM deviation to 3 kHz and increase channel noise'];
   }
 
   prepare(text: string) {
     const before = commWorldStore.getState();
-    const clauses = splitCommand(text).map(clause => clause
-      .replace(/^make (it|that) (?:(?:a little|a bit|slightly) )?(higher|lower)$/, (_, target, direction) =>
-        (direction === 'higher' ? 'increase ' : 'decrease ') + target)
-      .replace(/^(increase|decrease) (.+) (?:slightly|a bit|a little)$/, '$1 $2')
-      .replace(/^turn (?:the )?(noise|channel noise|volume) (up|down)$/, 'turn $2 $1')
-      .replace(/(\d) volts?$/, '$1 v'));
-    return { inputs: clauses.map(modelInput), apply: (predictions: Prediction[]) => this.apply(before, clauses, predictions) };
+    const question = text.toLowerCase().trim();
+    if (/^show me (?:why|how) (?:am )?overmodulation (?:happens|works)[.?!]?$/.test(question)) {
+      return {inputs: [], apply: () => {
+        const experiment = COMM_EXPERIMENTS.find(e => e.id === 'am-overmodulation')!;
+        const next = experimentSnapshot(before, experiment);
+        this.commit(before, next, null);
+        return 'Loaded AM Overmodulation. ' + tutor('Explain overmodulation', reception(next, this.carPosition()), 'Home');
+      }};
+    }
+    if (/^(why|what|how|which|explain)\b/.test(question)) {
+      const rx = RECEIVERS.find(r => question.split(/\W+/).includes(r.shortName.toLowerCase()))
+        ?? RECEIVERS.find(r => r.id === before.activeReceiverId)!;
+      const reply = tutor(text, reception({...before, activeReceiverId: rx.id}, this.carPosition()), rx.shortName);
+      if (reply) return {inputs: [], apply: () => reply};
+    }
+    const clauses = splitCommand(text);
+    const action = clauses.length === 1 && environmentCommand(before, clauses[0]!);
+    if (action) return {inputs: [], apply: () => {
+      this.commit(before, action.next, null);
+      return action.message;
+    }};
+    const normalized = clauses.map(radioPhrase);
+    return { inputs: normalized.map(modelInput), apply: (predictions: Prediction[]) => this.apply(before, normalized, predictions) };
   }
 
   private current: Context | null = null;
@@ -178,17 +199,22 @@ export class CommandSession implements CommandTarget {
     return 'Undid the last AI command.';
   }
 
-  apply(before: CommWorldSnapshot, clauses: string[], predictions: Prediction[]) {
+  private commit(before: CommWorldSnapshot, next: CommWorldSnapshot, field: Field | null) {
     if (before !== commWorldStore.getState()) throw new Error('Controls changed. Please try again.');
     if (this.current?.snapshot !== before) {
       this.history = [];
       this.current = { field: null, snapshot: before };
     }
-    const result = plan(before, clauses, predictions, this.current.field);
-    if (result.undo) return this.undo();
     this.history = [...this.history.slice(-9), this.current];
-    this.current = { field: result.field, snapshot: result.next };
-    commWorldStore.applySnapshot(result.next);
+    this.current = {field, snapshot: next};
+    commWorldStore.applySnapshot(next);
+  }
+
+  apply(before: CommWorldSnapshot, clauses: string[], predictions: Prediction[]) {
+    if (before !== commWorldStore.getState()) throw new Error('Controls changed. Please try again.');
+    const result = plan(before, clauses, predictions, this.current?.snapshot === before ? this.current.field : null);
+    if (result.undo) return this.undo();
+    this.commit(before, result.next, result.field);
     return result.message;
   }
 }

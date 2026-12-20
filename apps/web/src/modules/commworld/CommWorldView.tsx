@@ -41,21 +41,20 @@ import {
   RECEIVERS,
   SIGNAL_JOURNEY_STAGES,
 } from './state';
-import { evaluatePropagation, PropagationSample } from './terrain';
-import {
-  buildBasebandAudio,
-  CommAudioPlayer,
-  computeScopeSnapshot,
-  getXRayStageSignals,
-  recordMicrophoneToBuffer,
-  runReceiverAudioPipeline,
-} from './signalEngine';
+import { evaluatePropagation } from './terrain';
+import { getXRayStageSignals, recordMicrophoneToBuffer } from './signalEngine';
+import { computeRadix2FFT } from '../modulab/dsp/fft';
+import { LAB_SAMPLE_RATE } from '../modulab/dsp/types';
+import { StationPanel, WorldControls, Monitor, ChallengePanel } from './RadioPanels';
+import { insertDrawing } from '../../ai/circuit-bridge';
+import { reception } from './broadcast';
+import { useRadio } from './useRadio';
 import { COMM_EXPERIMENTS, CommExperiment, experimentSnapshot } from './experiments';
 import { CommWorldController, mountCommWorldScene } from './CommWorldScene';
 import { SpectrumCanvas, WaveformCanvas } from './WaveformCanvas';
 import { WorldMinimap } from './WorldMinimap';
 
-type DockTab = 'explore' | 'tx' | 'mod' | 'rx' | 'experiments' | 'journey';
+type DockTab = 'stations' | 'world' | 'monitor' | 'challenges' | 'explore' | 'tx' | 'mod' | 'rx' | 'experiments' | 'journey';
 
 const MOD_SCHEMES: readonly { id: CommModScheme; label: string; short: string }[] = [
   { id: 'AM', label: 'Conventional AM (DSB-LC)', short: 'AM' },
@@ -120,10 +119,10 @@ function fmtFreq(hz: number): string {
 }
 
 export const CommWorldView: React.FC = () => {
-  const [commands] = useState(() => new CommandSession());
+  const [task, setTask] = useState<[number, number]>([-1, -1]);
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<CommWorldController | null>(null);
-  const audioPlayerRef = useRef<CommAudioPlayer | null>(null);
+  const [commands] = useState(() => new CommandSession(() => controllerRef.current?.getCarPosition() ?? {x:0,z:22}));
   const recorderRef = useRef<{ stop: () => Promise<Float32Array> } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -134,15 +133,13 @@ export const CommWorldView: React.FC = () => {
   const [minimapOpen, setMinimapOpen] = useState<boolean>(true);
   const [webglError, setWebglError] = useState<string | null>(null);
 
-  const [carPos, setCarPos] = useState<{ x: number; z: number }>({ x: 0, z: 22 });
+  const [carPos, setCarPos] = useState({x:0, z:22, vx:0, vz:0});
   const [camPos, setCamPos] = useState<{ x: number; z: number }>({ x: 42, z: 62 });
-  const [probe, setProbe] = useState<{ x: number; z: number; sample: PropagationSample } | null>(null);
+  const [point, setProbe] = useState<{ x: number; z: number } | null>(null);
+  const probe = useMemo(() => point && {...point, sample: evaluatePropagation(point.x, point.z, 1.8, snap.params, undefined, snap.world)}, [point, snap.params, snap.world]);
 
-  const [playingKind, setPlayingKind] = useState<'original' | 'recovered' | null>(null);
   const [isRecording, setIsRecording] = useState<boolean>(false);
   const [audioMsg, setAudioMsg] = useState<string | null>(null);
-  const [audioMetrics, setAudioMetrics] = useState<{ corrPct: number; snrDb: number } | null>(null);
-
   // Subscribe to global CommWorld store (stays synced with AnalogLabView)
   useEffect(() => {
     return commWorldStore.subscribe((next) => {
@@ -151,13 +148,8 @@ export const CommWorldView: React.FC = () => {
     });
   }, []);
 
-  // Init Web Audio player once
   useEffect(() => {
-    const player = new CommAudioPlayer((kind) => setPlayingKind(kind));
-    audioPlayerRef.current = player;
     return () => {
-      player.dispose();
-      audioPlayerRef.current = null;
       if (recorderRef.current) {
         void recorderRef.current.stop().catch(() => undefined);
         recorderRef.current = null;
@@ -186,15 +178,15 @@ export const CommWorldView: React.FC = () => {
         }
         setProbe(null);
       },
-      onProbeLocation: (x, z, sample) => {
-        setProbe({ x, z, sample });
+      onProbeLocation: (x, z) => {
+        setProbe({ x, z });
         commWorldStore.patch({ selectedEquipmentId: null });
       },
-      onCarPoseUpdate: (x, z) => {
+      onCarPoseUpdate: (x, z, vx, vz) => {
         const now = performance.now();
         if (now - lastCarEmit > 220) {
           lastCarEmit = now;
-          setCarPos({ x, z });
+          setCarPos({ x, z, vx, vz });
         }
       },
       onCameraPoseUpdate: (x, z) => {
@@ -239,27 +231,14 @@ export const CommWorldView: React.FC = () => {
     [snap.activeReceiverId],
   );
 
-  const activeProp = useMemo(() => {
-    const rxX = activeReceiver.isMobile ? carPos.x : activeReceiver.baseX;
-    const rxZ = activeReceiver.isMobile ? carPos.z : activeReceiver.baseZ;
-    return evaluatePropagation(
-      rxX,
-      rxZ,
-      activeReceiver.antennaHeightM,
-      snap.params,
-      activeReceiver.id === 'residential'
-        ? 'house-1'
-        : activeReceiver.id === 'remote'
-          ? 'remote-cabin'
-          : undefined,
-    );
-  }, [activeReceiver, carPos.x, carPos.z, snap.params]);
-
-  // Unified real DSP scope snapshot (reuses existing modulab/services/dsp.ts)
-  const scope = useMemo(
-    () => computeScopeSnapshot(snap.params, activeProp, snap.customAudioSamples, 0),
-    [snap.params, activeProp, snap.customAudioSamples, snap.audioVersion],
-  );
+  const mobile = activeReceiver.isMobile ? carPos : null;
+  const settings = useMemo(() => reception(snap, mobile ?? {x: 0, z: 0}),
+    [snap.params, snap.world, snap.activeReceiverId, snap.isSimulating, mobile]);
+  const activeProp = settings.link;
+  const {scope, kind: playingKind, toggle, loading, streaming} = useRadio(settings, snap.customAudioSamples, setAudioMsg);
+  const playback = loading ? 'Starting audio…' : playingKind === 'recovered'
+    ? 'Playing ' + activeReceiver.shortName + ' demodulated audio (SNR ' + activeProp.snrDb.toFixed(1) + ' dB)'
+    : playingKind === 'original' ? 'Playing baseband source audio' : null;
 
   // Sync live studio monitor texture inside the 3D Broadcast Station
   useEffect(() => {
@@ -284,11 +263,13 @@ export const CommWorldView: React.FC = () => {
       if (!cur.journeyActive || cur.journeyPaused) return;
       const nextIdx = (cur.journeyStageIndex + 1) % SIGNAL_JOURNEY_STAGES.length;
       const stage = SIGNAL_JOURNEY_STAGES[nextIdx]!;
+      const target = stage.equipmentId === 'rx-residential'
+        ? RECEIVERS.find(r => r.id === cur.activeReceiverId)!.equipmentId : stage.focusTarget;
       commWorldStore.patch({
         journeyStageIndex: nextIdx,
         cameraMode: stage.cameraPreset,
-        focusTargetId: stage.focusTarget,
-        selectedEquipmentId: stage.equipmentId,
+        focusTargetId: target,
+        selectedEquipmentId: target,
       });
     }, 5200);
     return () => window.clearInterval(timer);
@@ -297,6 +278,8 @@ export const CommWorldView: React.FC = () => {
   const goToJourneyStage = useCallback((idx: number) => {
     const clamped = ((idx % SIGNAL_JOURNEY_STAGES.length) + SIGNAL_JOURNEY_STAGES.length) % SIGNAL_JOURNEY_STAGES.length;
     const stage = SIGNAL_JOURNEY_STAGES[clamped]!;
+    const target = stage.equipmentId === 'rx-residential'
+      ? RECEIVERS.find(r => r.id === commWorldStore.getState().activeReceiverId)!.equipmentId : stage.focusTarget;
     const inStation =
       stage.equipmentId === 'presenter-mic' ||
       stage.equipmentId === 'mixing-console' ||
@@ -313,8 +296,8 @@ export const CommWorldView: React.FC = () => {
       journeyActive: true,
       journeyStageIndex: clamped,
       cameraMode: stage.cameraPreset,
-      focusTargetId: stage.focusTarget,
-      selectedEquipmentId: stage.equipmentId,
+      focusTargetId: target,
+      selectedEquipmentId: target,
     });
     setProbe(null);
   }, []);
@@ -354,28 +337,8 @@ export const CommWorldView: React.FC = () => {
     setProbe(null);
   }, []);
 
-  const handlePlayOriginal = useCallback(() => {
-    try {
-      const orig = buildBasebandAudio(snap.params, snap.customAudioSamples);
-      audioPlayerRef.current?.play(orig, 'original');
-      setAudioMsg('Playing baseband source audio');
-    } catch {
-      setAudioMsg('Audio playback unavailable in this browser.');
-    }
-  }, [snap.params, snap.customAudioSamples]);
-
-  const handlePlayRecovered = useCallback(() => {
-    try {
-      const res = runReceiverAudioPipeline(snap.params, activeProp, snap.customAudioSamples);
-      setAudioMetrics({ corrPct: res.correlationPct, snrDb: res.snrDb });
-      audioPlayerRef.current?.play(res.recovered, 'recovered');
-      setAudioMsg(
-        `Playing ${activeReceiver.shortName} demodulated audio (SNR ${res.snrDb.toFixed(1)} dB)`,
-      );
-    } catch {
-      setAudioMsg('Unable to synthesize demodulated audio.');
-    }
-  }, [snap.params, activeProp, snap.customAudioSamples, activeReceiver.shortName]);
+  const handlePlayOriginal = () => void toggle('original');
+  const handlePlayRecovered = () => void toggle('recovered');
 
   const handleToggleRecord = useCallback(async () => {
     if (isRecording && recorderRef.current) {
@@ -446,6 +409,8 @@ export const CommWorldView: React.FC = () => {
         return { data: scope.txAmplified, label: 's_TX(t)', color: '#6d28d9', env: null };
       case 'received':
         return { data: scope.received, label: 'r(t)', color: activeProp.colorHex, env: null };
+      case 'filtered':
+        return {data:scope.filtered, label:'Tuned RF', color:'#0284c7', env:null};
       case 'demodulated':
         return { data: scope.demodulated, label: 'm̂(t)', color: '#f59e0b', env: null };
       case 'recovered':
@@ -469,6 +434,18 @@ export const CommWorldView: React.FC = () => {
     return { inp: scope.received, out: scope.recovered };
   };
 
+  const stageDetails = (samples: Float32Array) => (
+    <div className="space-y-1">
+      <SpectrumCanvas spectrum={computeRadix2FFT(samples, LAB_SAMPLE_RATE, samples.length)}
+        label="OUTPUT · dB re 1 V" carrierFreqHz={snap.params.fcHz} height={84} />
+      <p className="font-mono">{snap.params.scheme} · {fmtFreq(snap.params.fcHz)} · {snap.params.txPowerW} W · RX {fmtFreq(snap.params.rxTuningFreqHz)}</p>
+      <button className={statusBtnCls(false)} onClick={() => {
+        try { insertDrawing({kind:snap.params.scheme, values:{}, count:2, current:snap.params}); }
+        catch (err) { setAudioMsg(String(err)); }
+      }}>Draw {snap.params.scheme} circuit in sandbox</button>
+    </div>
+  );
+
   const statusBtnCls = (active: boolean) =>
     `inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
       active
@@ -477,7 +454,7 @@ export const CommWorldView: React.FC = () => {
     }`;
 
   return (
-    <div className="relative w-full h-[100dvh] overflow-hidden bg-[#c8dff0] select-none font-sans text-[var(--ink)]">
+    <div data-reception={streaming ? "live" : "preview"} className="relative w-full h-[100dvh] overflow-hidden bg-[#c8dff0] select-none font-sans text-[var(--ink)]">
       {/* Isolated 3D WebGL canvas host (zero React children or overlays inside) */}
       <div
         ref={canvasMountRef}
@@ -512,9 +489,9 @@ export const CommWorldView: React.FC = () => {
       )}
 
       {/* Top-Left Title & Minimal Telemetry Strip (solid surface, zero backdrop-filter) */}
-      <div className="absolute top-3 left-3 z-20 flex flex-col gap-1.5 max-w-[360px] pointer-events-auto">
+      <div className="absolute top-3 left-3 z-20 flex flex-col gap-1.5 w-[min(360px,calc(100vw-24px))] pointer-events-auto">
         <div className="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--panel)] px-3 py-2 shadow-sm">
-          <div className="flex flex-col min-w-0 pr-2 border-r border-[var(--border)]">
+          <div className="flex flex-col flex-1 min-w-0 pr-2 border-r border-[var(--border)]">
             <span className="text-[12px] font-bold tracking-tight text-[var(--ink)] leading-tight">
               CommWorld 3D
             </span>
@@ -541,7 +518,7 @@ export const CommWorldView: React.FC = () => {
           </a>
           <button
             type="button"
-            onClick={() => commWorldStore.reset()}
+            onClick={() => { setTask([-1,-1]); commWorldStore.reset(); }}
             className="inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--raised)] p-1 text-[var(--ink)] hover:opacity-85 cursor-pointer"
             title="Reset CommWorld simulation"
             aria-label="Reset CommWorld simulation"
@@ -567,10 +544,17 @@ export const CommWorldView: React.FC = () => {
         )}
       </div>
 
-      <CommandPanel target={commands} coverage={snap.layers.coverageMap && !snap.xrayMode} onChange={() => setProbe(null)} />
+      <CommandPanel target={commands} coverage={snap.layers.coverageMap && !snap.xrayMode} onChange={() => {
+        setProbe(null);
+        const next = commWorldStore.getState();
+        if (next.activeExperimentId === 'am-overmodulation' && next !== snap) {
+          setDockOpen(true);
+          setDockTab('mod');
+        }
+      }} />
 
       {/* Top-Right Minimap & Layers/Quality Control */}
-      <div className="absolute top-3 right-3 z-20 flex flex-col items-end gap-1.5 pointer-events-auto">
+      <div className="absolute top-[74px] sm:top-3 right-3 z-20 flex flex-col items-end gap-1.5 pointer-events-auto">
         <div className="flex items-center gap-1.5">
           <button
             type="button"
@@ -646,6 +630,7 @@ export const CommWorldView: React.FC = () => {
           <div className="rounded-md border border-[var(--border)] bg-[var(--panel)] p-1.5 shadow-sm">
             <WorldMinimap
               params={snap.params}
+              world={snap.world}
               activeReceiverId={snap.activeReceiverId}
               carPos={carPos}
               cameraPos={camPos}
@@ -659,7 +644,7 @@ export const CommWorldView: React.FC = () => {
 
       {/* Contextual Inspector Drawer (Equipment / Follow the Signal / X-Ray / Terrain Probe) */}
       {(journeyStage || xrayStageInfo || selectedEquipment || probe) && (
-        <aside className="absolute left-3 top-[68px] z-20 w-[328px] max-w-[calc(100vw-24px)] max-h-[calc(100dvh-290px)] overflow-y-auto rounded-md border border-[var(--border)] bg-[var(--panel)] p-3 shadow-md space-y-2.5 text-[11.5px]">
+        <aside className="absolute left-3 top-[162px] z-30 w-[328px] max-w-[calc(100vw-24px)] max-h-[max(130px,calc(100dvh-430px))] overflow-y-auto rounded-md border border-[var(--border)] bg-[var(--panel)] p-3 shadow-md space-y-2.5 text-[11.5px]">
           {journeyStage && (() => {
             const wf = getJourneyWaveform(journeyStage.signalKind);
             return (
@@ -701,11 +686,12 @@ export const CommWorldView: React.FC = () => {
                   envelope={wf.env}
                   primaryColor={wf.color}
                   label={wf.label}
-                  xLabel="4 ms"
+                  xLabel="23.2 ms"
                   height={78}
                   compact
                 />
 
+                {stageDetails(wf.data)}
                 <div className="flex items-center justify-between gap-1 pt-0.5">
                   <div className="flex items-center gap-1">
                     <button
@@ -793,7 +779,7 @@ export const CommWorldView: React.FC = () => {
                   primary={xrayStageInfo.input}
                   primaryColor="#64748b"
                   label={`IN · ${xrayStageInfo.inputName}`}
-                  xLabel="4 ms"
+                  xLabel="23.2 ms"
                   height={64}
                   compact
                 />
@@ -801,12 +787,13 @@ export const CommWorldView: React.FC = () => {
                   primary={xrayStageInfo.output}
                   primaryColor="#10b981"
                   label={`OUT · ${xrayStageInfo.outputName}`}
-                  xLabel="4 ms"
+                  xLabel="23.2 ms"
                   height={64}
                   compact
                 />
               </div>
 
+              {stageDetails(xrayStageInfo.output)}
               <button
                 type="button"
                 onClick={handlePlayRecovered}
@@ -849,7 +836,7 @@ export const CommWorldView: React.FC = () => {
                     primary={sigs.inp}
                     primaryColor="#64748b"
                     label={`IN · ${selectedEquipment.inputLabel}`}
-                    xLabel="4 ms"
+                    xLabel="23.2 ms"
                     height={64}
                     compact
                   />
@@ -857,12 +844,13 @@ export const CommWorldView: React.FC = () => {
                     primary={sigs.out}
                     primaryColor="#0284c7"
                     label={`OUT · ${selectedEquipment.outputLabel}`}
-                    xLabel="4 ms"
+                    xLabel="23.2 ms"
                     height={64}
                     compact
                   />
                 </div>
 
+                {stageDetails(sigs.out)}
                 <div className="flex flex-wrap gap-1.5 pt-0.5">
                   <button type="button" onClick={enterStation} className={statusBtnCls(false)}>
                     Enter Station
@@ -888,7 +876,7 @@ export const CommWorldView: React.FC = () => {
                     Terrain Signal Probe
                   </span>
                   <h2 className="text-[13px] font-bold text-[var(--ink)]">
-                    ({Math.round(probe.x)}, {Math.round(probe.z)}) m
+                    ({Math.round(probe.x * 10)}, {Math.round(probe.z * 10)}) m
                   </h2>
                 </div>
                 <button
@@ -929,17 +917,21 @@ export const CommWorldView: React.FC = () => {
       )}
 
       {/* Collapsible Bottom Control Dock (no backdrop-filter, no pulsating dots) */}
-      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 w-[min(920px,calc(100vw-24px))] pointer-events-auto">
+      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 w-[min(1120px,calc(100vw-24px))] pointer-events-auto">
         <div className="rounded-md border border-[var(--border)] bg-[var(--panel)] shadow-md overflow-hidden">
           {/* Dock Header Bar */}
           <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-[var(--border)] bg-[var(--raised)] overflow-x-auto">
-            <div className="flex items-center gap-1" role="tablist" aria-label="CommWorld control tabs">
+            <div className="flex items-center gap-1 overflow-x-auto" role="tablist" aria-label="CommWorld control tabs">
               {(
                 [
                   { id: 'explore', label: 'Explore', icon: Compass },
                   { id: 'tx', label: 'TX & Audio', icon: Mic },
                   { id: 'mod', label: 'Modulation', icon: Radio },
                   { id: 'rx', label: 'Receivers', icon: Volume2 },
+                  { id: 'stations', label: 'Stations', icon: Radio },
+                  { id: 'world', label: 'Environment', icon: Layers },
+                  { id: 'monitor', label: 'Monitor', icon: MapIcon },
+                  { id: 'challenges', label: 'Challenges', icon: FlaskConical },
                   { id: 'experiments', label: 'Experiments', icon: FlaskConical },
                   { id: 'journey', label: 'Journey', icon: Route },
                 ] as const
@@ -953,7 +945,7 @@ export const CommWorldView: React.FC = () => {
                     setDockTab(id);
                     setDockOpen(true);
                   }}
-                  className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
                     dockTab === id && dockOpen
                       ? 'bg-[var(--action)] text-[var(--on-action)]'
                       : 'text-[var(--ink-secondary)] hover:bg-[var(--panel)] hover:text-[var(--ink)]'
@@ -965,7 +957,7 @@ export const CommWorldView: React.FC = () => {
               ))}
             </div>
 
-            <div className="flex items-center gap-1 shrink-0">
+            <div className="flex items-center gap-1 shrink-0 max-sm:[&>button:not(:last-child)]:hidden">
               <button
                 type="button"
                 onClick={() => goToJourneyStage(0)}
@@ -1005,6 +997,11 @@ export const CommWorldView: React.FC = () => {
           {/* Dock Body */}
           {dockOpen && (
             <div className="p-3 max-h-[210px] overflow-y-auto text-[11px]">
+              {dockTab === 'stations' && <StationPanel s={snap} r={settings} play={handlePlayRecovered} playing={playingKind === 'recovered'}/>}
+              {dockTab === 'world' && <WorldControls w={snap.world}/>}
+              {dockTab === 'monitor' && <Monitor scope={scope} r={settings} rx={activeReceiver.shortName} live={streaming}/>}
+              {dockTab === 'challenges' && <ChallengePanel s={snap} task={task} setTask={setTask}/>}
+              {dockTab !== 'tx' && (loading || audioMsg) && <p role="status">{loading ? playback : audioMsg}</p>}
               {dockTab === 'explore' && (
                 <div className="space-y-2.5">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -1105,9 +1102,9 @@ export const CommWorldView: React.FC = () => {
                         {playingKind === 'original' ? 'Stop Original' : 'Play Original'}
                       </button>
                     </div>
-                    {(audioMsg || snap.params.customAudioName) && (
+                    {(audioMsg || playback || snap.params.customAudioName) && (
                       <div className="text-[10px] font-mono text-[var(--muted)]">
-                        {audioMsg ?? `Active file: ${snap.params.customAudioName}`}
+                        {audioMsg ?? playback ?? `Active file: ${snap.params.customAudioName}`}
                       </div>
                     )}
                   </div>
@@ -1131,7 +1128,7 @@ export const CommWorldView: React.FC = () => {
 
                     <label className="space-y-1">
                       <div className="flex justify-between font-mono text-[10px]">
-                        <span className="text-[var(--muted)]">AWGN σ</span>
+                        <span className="text-[var(--muted)]">Noise level</span>
                         <strong>{snap.params.noiseLevel.toFixed(3)}</strong>
                       </div>
                       <input
@@ -1331,14 +1328,16 @@ export const CommWorldView: React.FC = () => {
                     </div>
 
                     <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] font-mono text-[var(--muted)]">
-                      <span>BW: <strong className="text-[var(--ink)]">{fmtFreq(scope.bandwidthHz)}</strong></span>
-                      <span>Eff: <strong className="text-[var(--ink)]">{scope.efficiencyPct.toFixed(1)}%</strong></span>
+                      <span>Est. BW: <strong className="text-[var(--ink)]">{fmtFreq(scope.bandwidthHz)}</strong></span>
+                      {snap.params.scheme === 'AM' && <span>AM tone eff: <strong className="text-[var(--ink)]">{scope.efficiencyPct.toFixed(1)}%</strong></span>}
                       {snap.params.scheme === 'FM' && (
                         <span>β: <strong className="text-[var(--ink)]">{scope.fmBeta.toFixed(2)}</strong></span>
                       )}
                       {snap.params.scheme === 'PM' && (
                         <span>Δθ: <strong className="text-[var(--ink)]">{scope.pmDeltaTheta.toFixed(2)} rad</strong></span>
                       )}
+                      {(snap.params.fcHz + scope.bandwidthHz / 2 >= LAB_SAMPLE_RATE / 2 || snap.params.fcHz <= scope.bandwidthHz / 2) &&
+                        <strong role="status">RF display may alias. Reduce bandwidth or recenter the carrier.</strong>}
                       {scope.isOvermodulated && (
                         <strong className="text-[#ef4444]">Overmodulated (μ &gt; 1)</strong>
                       )}
@@ -1351,7 +1350,7 @@ export const CommWorldView: React.FC = () => {
                       envelope={snap.params.scheme === 'AM' ? scope.upperEnvelope : null}
                       primaryColor="#0284c7"
                       label={`s(t) ${snap.params.scheme}`}
-                      xLabel="4 ms"
+                      xLabel="23.2 ms"
                       height={92}
                       compact
                     />
@@ -1429,6 +1428,7 @@ export const CommWorldView: React.FC = () => {
                       </button>
                       <button
                         type="button"
+                        disabled={snap.params.fcHz > 15000}
                         onClick={() => commWorldStore.updateParams({ rxTuningFreqHz: snap.params.fcHz })}
                         className={statusBtnCls(false)}
                       >
@@ -1448,8 +1448,8 @@ export const CommWorldView: React.FC = () => {
                       secondary={scope.message}
                       primaryColor="#10b981"
                       secondaryColor="rgba(100,116,139,0.55)"
-                      label={`RECOVERED vs m(t) · Corr ${(audioMetrics?.corrPct ?? scope.correlationPct).toFixed(0)}%`}
-                      xLabel="4 ms"
+                      label={`RECOVERED vs m(t) · Corr ${scope.correlationPct.toFixed(0)}%`}
+                      xLabel="23.2 ms"
                       height={84}
                       compact
                     />

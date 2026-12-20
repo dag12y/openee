@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { stations } from './broadcast';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
@@ -14,7 +15,7 @@ import {
   buildCoverageHeatmapCanvas,
   evaluatePropagation,
   PropagationSample,
-  sampleCarPose,
+  sampleCarPose, patternGain,
   terrainHeightAt,
   WORLD_HALF_SIZE,
 } from './terrain';
@@ -32,7 +33,7 @@ import { buildXRayReceiverAssembly, XRayAssemblyRefs } from './xrayModel';
 export interface SceneCallbacks {
   onSelectEquipment: (id: CommEquipmentId) => void;
   onProbeLocation: (x: number, z: number, sample: PropagationSample) => void;
-  onCarPoseUpdate: (x: number, z: number, headingRad: number) => void;
+  onCarPoseUpdate: (x: number, z: number, vx: number, vz: number) => void;
   onCameraPoseUpdate: (x: number, z: number, targetX: number, targetZ: number) => void;
   onWebGLFailed: (reason: string) => void;
 }
@@ -162,6 +163,33 @@ export function mountCommWorldScene(
 
   // Build World Town
   const town: AnimatedActorRefs = buildCommWorldTown(scene, textures);
+
+  const tower = town.equipmentMeshes.get('antenna-tower')!;
+  const apex = new THREE.Vector3();
+  const barrier = new THREE.Mesh(new THREE.BoxGeometry(6, 22, 12),
+    new THREE.MeshStandardMaterial({color: '#b45309', transparent: true, opacity: 0.8}));
+  const masts = new THREE.Group();
+  for (const station of stations) {
+    const y = terrainHeightAt(station.x, station.z);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.55, 18, 8),
+      new THREE.MeshStandardMaterial({color: '#475569'}));
+    mast.position.set(station.x, y + 9, station.z);
+    const light = new THREE.Mesh(new THREE.SphereGeometry(0.85), new THREE.MeshBasicMaterial({color: '#06b6d4'}));
+    light.position.set(station.x, y + 18, station.z);
+    masts.add(mast, light);
+  }
+  // Polar field magnitude revolved around the antenna boresight.
+  const lobe = new THREE.SphereGeometry(1, 40, 24);
+  const vertices = lobe.getAttribute('position');
+  for (let i = 0; i < vertices.count; i++) {
+    const v = new THREE.Vector3().fromBufferAttribute(vertices, i);
+    v.multiplyScalar(22 * patternGain(Math.acos(v.x)));
+    vertices.setXYZ(i, v.x, v.y, v.z);
+  }
+  const pattern = new THREE.Mesh(lobe, new THREE.MeshBasicMaterial({
+    color: '#0891b2', wireframe: true, transparent: true, opacity: 0.22, depthWrite: false,
+  }));
+  scene.add(pattern, barrier, masts);
 
   // Build X-Ray Receiver Assembly placed in clean floating showcase space above world
   const xray: XRayAssemblyRefs = buildXRayReceiverAssembly();
@@ -295,10 +323,12 @@ export function mountCommWorldScene(
   let userDraggedCamera = false;
   let tourAngle = 0.6;
   let carPhase = 0;
+  let driveTime = 0;
   let walkYaw = 0;
   let walkPitch = 0;
   const keysPressed = new Set<string>();
   let carPos = { x: 0, z: 22 };
+  let velocity = {x:0, z:0};
   let disposed = false;
 
   const getFocusWorldTarget = (eqId: CommEquipmentId | null): { pos: THREE.Vector3; camOffset: THREE.Vector3 } => {
@@ -320,7 +350,7 @@ export function mountCommWorldScene(
         };
       case 'antenna-tower':
         return {
-          pos: new THREE.Vector3(TOWER_POS.x, 16, TOWER_POS.z),
+          pos: apex.clone().lerp(tower.position, 0.5),
           camOffset: new THREE.Vector3(24, 10, 26),
         };
       case 'rx-residential':
@@ -335,7 +365,7 @@ export function mountCommWorldScene(
         };
       case 'rx-portable':
         return {
-          pos: new THREE.Vector3(4, 2, 4),
+          pos: new THREE.Vector3(currentSnap.world.portableX, 2, currentSnap.world.portableZ),
           camOffset: new THREE.Vector3(10, 6, 13),
         };
       case 'rx-remote':
@@ -383,10 +413,10 @@ export function mountCommWorldScene(
   };
 
   const rebuildHeatmapIfNeeded = (snap: CommWorldSnapshot) => {
-    const key = `${snap.params.txPowerW}|${snap.params.fcHz}|${snap.params.noiseLevel}|${snap.params.awgnEnabled}|${snap.params.rxTuningFreqHz}`;
+    const key = JSON.stringify([snap.params, snap.world]);
     if (key === lastHeatKey) return;
     lastHeatKey = key;
-    heatCanvas = buildCoverageHeatmapCanvas(snap.params, 84);
+    heatCanvas = buildCoverageHeatmapCanvas(snap.params, 84, snap.world);
     heatTex.image = heatCanvas;
     heatTex.needsUpdate = true;
   };
@@ -395,7 +425,20 @@ export function mountCommWorldScene(
     const prevMode = currentSnap.cameraMode;
     const prevFocus = currentSnap.focusTargetId;
     const prevXray = currentSnap.xrayMode;
+    const moved = currentSnap.world !== snap.world && snap.cameraMode === "focus";
     currentSnap = snap;
+    const w = snap.world;
+    tower.position.set(w.towerX, terrainHeightAt(w.towerX, w.towerZ), w.towerZ);
+    tower.scale.y = w.height / TOWER_APEX_Y;
+    apex.copy(tower.position);
+    apex.y += w.height;
+    masts.visible = w.stations && !snap.xrayMode;
+    barrier.visible = w.barrier && !snap.xrayMode;
+    barrier.position.set(w.barrierX, terrainHeightAt(w.barrierX, w.barrierZ) + 11, w.barrierZ);
+    pattern.visible = w.directional && !snap.xrayMode;
+    pattern.position.copy(apex);
+    pattern.rotation.y = -w.bearing * Math.PI / 180;
+    waveGroup.position.set(w.towerX - TOWER_POS.x, apex.y - TOWER_APEX_Y, w.towerZ - TOWER_POS.z);
 
     // Graphics quality scaling
     if (!isSoftwareGl) {
@@ -442,7 +485,7 @@ export function mountCommWorldScene(
       rebuildHeatmapIfNeeded(snap);
     }
 
-    if (prevMode !== snap.cameraMode || prevFocus !== snap.focusTargetId || prevXray !== snap.xrayMode) {
+    if (moved || prevMode !== snap.cameraMode || prevFocus !== snap.focusTargetId || prevXray !== snap.xrayMode) {
       userDraggedCamera = false;
       applyCameraModeTarget(snap);
     }
@@ -488,7 +531,7 @@ export function mountCommWorldScene(
       const tHits = raycaster.intersectObject(terrainObj, false);
       if (tHits.length > 0) {
         const pt = tHits[0]!.point;
-        const prop = evaluatePropagation(pt.x, pt.z, 1.8, currentSnap.params);
+        const prop = evaluatePropagation(pt.x, pt.z, 1.8, currentSnap.params, undefined, currentSnap.world);
         callbacks.onProbeLocation(pt.x, pt.z, prop);
       }
     }
@@ -560,18 +603,21 @@ export function mountCommWorldScene(
 
     if (currentSnap.isSimulating) {
       elapsed += dt;
+      driveTime += dt * currentSnap.world.speed;
     }
 
     // 1. Animate Cars smoothly around the loop road
     for (const c of town.cars) {
-      const p = ((elapsed * c.speed + c.loopOffset) % 1 + 1) % 1;
+      const p = (((c.isReceiverCar ? driveTime : elapsed) * c.speed + c.loopOffset) % 1 + 1) % 1;
       const pose = sampleCarPose(p);
       c.group.position.set(pose.x, pose.y + 0.1, pose.z);
       c.group.rotation.y = pose.headingRad;
       for (const w of c.wheels) {
-        w.rotation.x += dt * (currentSnap.isSimulating ? 6.5 : 0);
+        w.rotation.x += dt * (currentSnap.isSimulating ? 6.5 * (c.isReceiverCar ? currentSnap.world.speed : 1) : 0);
       }
       if (c.isReceiverCar) {
+        const next = sampleCarPose(p + c.speed * currentSnap.world.speed * 0.01);
+        velocity = {x:(next.x - pose.x) * 100, z:(next.z - pose.z) * 100};
         carPhase = p;
         carPos = { x: pose.x, z: pose.z };
       }
@@ -579,6 +625,11 @@ export function mountCommWorldScene(
 
     // 2. Animate Pedestrians along park/sidewalk paths
     for (const ped of town.pedestrians) {
+      if (ped.group === town.equipmentMeshes.get('rx-portable')) {
+        const {portableX: x, portableZ: z} = currentSnap.world;
+        ped.group.position.set(x, terrainHeightAt(x, z) + 0.08, z);
+        continue;
+      }
       const nPts = ped.waypoints.length;
       const raw = (elapsed * ped.speed + ped.progress) * nPts;
       const idx0 = Math.floor(raw) % nPts;
@@ -649,11 +700,11 @@ export function mountCommWorldScene(
         _vA.z,
         rxMeta.antennaHeightM,
         currentSnap.params,
-        rxMeta.id === 'residential' ? 'house-1' : rxMeta.id === 'remote' ? 'remote-cabin' : undefined
+        rxMeta.id === 'residential' ? 'house-1' : rxMeta.id === 'remote' ? 'remote-cabin' : undefined, currentSnap.world
       );
 
       const posAttr = losLineGeo.attributes.position as THREE.BufferAttribute;
-      posAttr.setXYZ(0, TOWER_POS.x, TOWER_APEX_Y, TOWER_POS.z);
+      posAttr.setXYZ(0, apex.x, apex.y, apex.z);
       posAttr.setXYZ(1, _vA.x, _vA.y, _vA.z);
       posAttr.needsUpdate = true;
       losLineMat.color.set(prop.colorHex);
@@ -666,10 +717,10 @@ export function mountCommWorldScene(
       }
 
       if (multipathLine.visible) {
-        const midX = (TOWER_POS.x + _vA.x) * 0.5;
-        const midZ = (TOWER_POS.z + _vA.z) * 0.5;
+        const midX = (apex.x + _vA.x) * 0.5;
+        const midZ = (apex.z + _vA.z) * 0.5;
         const mpAttr = multipathGeo.attributes.position as THREE.BufferAttribute;
-        mpAttr.setXYZ(0, TOWER_POS.x, TOWER_APEX_Y, TOWER_POS.z);
+        mpAttr.setXYZ(0, apex.x, apex.y, apex.z);
         mpAttr.setXYZ(1, midX, terrainHeightAt(midX, midZ) + 0.6, midZ);
         mpAttr.setXYZ(2, _vA.x, _vA.y, _vA.z);
         mpAttr.needsUpdate = true;
@@ -773,7 +824,7 @@ export function mountCommWorldScene(
     // Throttled pose telemetry for minimap & moving-car propagation readout (~8 Hz)
     if (now - lastPoseEmit > 125) {
       lastPoseEmit = now;
-      callbacks.onCarPoseUpdate(carPos.x, carPos.z, 0);
+      callbacks.onCarPoseUpdate(carPos.x, carPos.z, velocity.x, velocity.z);
       callbacks.onCameraPoseUpdate(camera.position.x, camera.position.z, controls.target.x, controls.target.z);
     }
 
@@ -808,6 +859,12 @@ export function mountCommWorldScene(
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       controls.dispose();
+      for (const object of [pattern, barrier, ...masts.children]) {
+        if (object instanceof THREE.Mesh) {
+          object.geometry.dispose();
+          object.material.dispose();
+        }
+      }
       textures.dispose();
       envTex.dispose();
       heatTex.dispose();

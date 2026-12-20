@@ -1,4 +1,4 @@
-import { CommSimParams, TOWER_APEX_Y, TOWER_POS } from './state';
+import { CommSimParams, DEFAULT_WORLD, type RadioWorld } from './state';
 
 /**
  * Deterministic terrain heightfield, road geometry, building obstacles, and
@@ -229,7 +229,8 @@ export interface PropagationSample {
   rxPowerDbm: number;
   noiseFloorDbm: number;
   snrDb: number;
-  alpha: number; // Normalized voltage attenuation factor for DSP channel [0.04 .. 1.0]
+  patternLossDb: number;
+  alpha: number; // Relative field amplitude BEFORE receiver selectivity
   detuneFactor: number; // [0 .. 1] receiver filter gain
   isObstructed: boolean;
   obstructionType: 'clear' | 'building' | 'terrain' | 'both';
@@ -239,27 +240,24 @@ export interface PropagationSample {
   colorHex: string;
 }
 
-/**
- * Documented RF Propagation Model for CommWorld:
- *  - Transmit power: P_t(dBm) = 10 log10(P_t[W] * 1000)
- *  - Log-distance path loss (d0 = 10 m, n = 2.25 urban-suburban):
- *      PL(d) = 32 + 10 * n * log10(max(d, 4) / d0)
- *  - Terrain knife-edge diffraction loss (ray-sampled against terrainHeightAt):
- *      Up to 22 dB when hills break the line of sight.
- *  - Building shadowing loss (2D AABB ray-march excluding the receiver's own building).
- *  - Receiver bandpass tuning loss (2nd-order RLC tank selectivity with Q = 8).
- *  - Effective AWGN noise floor combining thermal baseline and user noiseLevel slider.
+/** Scaled educational link budget. Distances in this model use scene units.
+ * Selectivity is a per-carrier voltage gain, applied once in the IQ mixer.
  */
+export function patternGain(angle: number) {
+  return 0.1 + 0.9 * (1 + Math.cos(angle)) / 2;
+}
 export function evaluatePropagation(
   x: number,
   z: number,
   antennaHeightM: number,
   params: CommSimParams,
-  ignoreBuildingId?: string
+  ignoreBuildingId?: string,
+  world: RadioWorld = DEFAULT_WORLD
 ): PropagationSample {
-  const txX = TOWER_POS.x;
-  const txY = TOWER_APEX_Y;
-  const txZ = TOWER_POS.z;
+  const {towerX: txX, towerZ: txZ} = world;
+  const txY = terrainHeightAt(txX, txZ) + world.height;
+  const angle = Math.atan2(z - txZ, x - txX) - world.bearing * Math.PI / 180;
+  const patternLossDb = world.directional ? -20 * Math.log10(patternGain(angle)) : 0;
 
   const rxY = terrainHeightAt(x, z) + antennaHeightM;
   const dist3d = Math.hypot(x - txX, rxY - txY, z - txZ);
@@ -294,6 +292,12 @@ export function evaluatePropagation(
       terrainBlockPt = { x: sx, y: groundY, z: sz };
     }
 
+    if (world.barrier && !hitBuildings.has('barrier') && Math.abs(sx - world.barrierX) <= 3 &&
+        Math.abs(sz - world.barrierZ) <= 6 && sy < groundY + 22) {
+      hitBuildings.add('barrier');
+      buildingLossDb += 14;
+      buildingBlockPt = {x: sx, y: sy, z: sz};
+    }
     for (const b of BUILDING_OBSTACLES) {
       if (b.id === ignoreBuildingId || b.id === 'station') continue;
       if (hitBuildings.has(b.id)) continue;
@@ -317,22 +321,21 @@ export function evaluatePropagation(
   const qFactor = 9.0;
   const bwHalf = Math.max(1200, params.fmHz * 1.8 + (params.scheme === 'FM' ? params.deltaFHz : 0));
   const fOffset = Math.abs(params.rxTuningFreqHz - params.fcHz);
-  const detuneArg = (fOffset * 2) / Math.max(800, bwHalf * (1 + 2 / qFactor));
-  const detuneFactor = 1 / Math.sqrt(1 + detuneArg * detuneArg * detuneArg * detuneArg);
-  const tuningLossDb = -20 * Math.log10(Math.max(0.02, detuneFactor));
+  const detuneArg = (fOffset * 2 * world.selectivity) / Math.max(800, bwHalf * (1 + 2 / qFactor));
+  const detuneFactor = Math.max(0.0001, 1 / Math.sqrt(1 + detuneArg ** 4));
+  const tuningLossDb = -20 * Math.log10(detuneFactor);
 
-  const rxPowerDbm = txPowerDbm - pathLossDb - terrainLossDb - buildingLossDb - tuningLossDb;
+  const antennaDbm = txPowerDbm - pathLossDb - terrainLossDb - buildingLossDb - patternLossDb;
+  const rxPowerDbm = antennaDbm - tuningLossDb;
 
   // Noise floor derived from base thermal floor + user AWGN slider
   const awgnOffsetDb = params.awgnEnabled ? params.noiseLevel * 95 : 0;
   const noiseFloorDbm = -22 + awgnOffsetDb;
 
-  const snrDb = Math.max(-12, Math.min(55, rxPowerDbm - noiseFloorDbm));
+  const snrDb = rxPowerDbm - noiseFloorDbm;
 
   // Voltage attenuation factor alpha (relative to reference strong signal)
-  const refRxDbm = 10 * Math.log10(40 * 1000) - 34; // ~12 dBm at close LOS with 40W
-  const relDb = Math.min(0, rxPowerDbm - refRxDbm);
-  const alpha = Math.max(0.04, Math.min(1.0, Math.pow(10, relDb / 26)));
+  const alpha = 10 ** ((antennaDbm - 12) / 20);
 
   const hasTerrain = terrainLossDb > 1.5;
   const hasBuilding = buildingLossDb > 1.5;
@@ -364,6 +367,7 @@ export function evaluatePropagation(
   return {
     distanceM: dSafe * 10, // display in realistic town scale meters (1 unit ≈ 10 m)
     txPowerDbm,
+    patternLossDb,
     pathLossDb,
     terrainLossDb,
     buildingLossDb,
@@ -385,7 +389,8 @@ export function evaluatePropagation(
 /** Generate a reusable RGBA canvas texture for the terrain coverage heatmap overlay. */
 export function buildCoverageHeatmapCanvas(
   params: CommSimParams,
-  size = 96
+  size = 96,
+  world: RadioWorld = DEFAULT_WORLD
 ): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -401,7 +406,7 @@ export function buildCoverageHeatmapCanvas(
     const z = -WORLD_HALF_SIZE + (py / (size - 1)) * span;
     for (let px = 0; px < size; px++) {
       const x = -WORLD_HALF_SIZE + (px / (size - 1)) * span;
-      const sample = evaluatePropagation(x, z, 1.8, params);
+      const sample = evaluatePropagation(x, z, 1.8, params, undefined, world);
 
       // Smooth gradient: Red (-4 dB) -> Orange (4 dB) -> Yellow (12 dB) -> Green (24+ dB)
       const u = Math.max(0, Math.min(1, (sample.snrDb + 4) / 28));

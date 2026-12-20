@@ -3,7 +3,7 @@ import { after, test } from 'node:test';
 import { createServer } from 'vite';
 
 const vite = await createServer({
-  configFile: false, server: { middlewareMode: true, watch: null }, optimizeDeps: { noDiscovery: true },
+  configFile: false, server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true },
 });
 after(() => vite.close());
 const load = file => vite.ssrLoadModule('/src/modules/commworld/' + file + '.ts');
@@ -122,4 +122,56 @@ test('all presets and schemes feed the existing DSP and receiver paths', () => {
   const { params } = execute('use tone and tune the car radio to the transmitter', 'source.tone', 'rx.car');
   const audio = runReceiverAudioPipeline(params, evaluatePropagation(0, 22, 1.9, params), null);
   assert.ok(audio.recovered.length > 0 && audio.recovered.every(Number.isFinite));
+});
+
+test('named stations, speed and propagation controls share history and reject stale or invalid updates', () => {
+  store.reset();
+  const session = new CommandSession();
+  const run = text => {
+    const action = session.prepare(text);
+    assert.deepEqual(action.inputs, []);
+    return action.apply([]);
+  };
+  const initial = store.getState();
+  assert.match(run('Could you tune in to City Radio?'), /9 kHz/);
+  assert.equal(store.getState().params.rxTuningFreqHz,9000);
+  assert.equal(store.getState().params.scheme,'AM');
+  assert.ok(store.getState().world.stations);
+  session.undo();
+  assert.equal(store.getState(),initial);
+  for (const [name,hz] of [['University',6000],['News',12000],['Community',14000]]) {
+    run('Switch to '+name+' radio');
+    assert.equal(store.getState().params.rxTuningFreqHz,hz);
+  }
+  run('Stop the car');
+  assert.equal(store.getState().world.speed,0);
+  const pending = session.prepare('Enable multipath');
+  run('Set the car speed to 1.5x');
+  assert.equal(store.getState().world.speed,1.5);
+  assert.throws(()=>pending.apply([]), /Controls changed/);
+  run('Point the antenna at 90 degrees');
+  run('Add a barrier');
+  run('Turn on delayed echo');
+  const state = store.getState();
+  assert.equal(state.world.bearing,90);
+  assert.ok(state.world.directional && state.world.barrier && state.world.reflections);
+  assert.throws(()=>session.prepare('Set car speed to 3.25x'));
+  assert.throws(()=>session.prepare('Point the antenna at 91°'));
+  assert.throws(()=>session.prepare('Do not stop the car').apply(actions('rx.car')));
+  assert.throws(()=>session.prepare('Tune to City radio and reset').apply(actions('rx.car','reset')));
+  assert.equal(store.getState(),state);
+  store.reset();
+});
+
+test('informal radio requests reach the same grounded controller', () => {
+  store.reset();
+  const session = new CommandSession();
+  const request = session.prepare('Please make the radio louder and turn the static down');
+  assert.deepEqual(request.inputs,['increase volume','decrease channel noise']);
+  request.apply(actions('rxVolume','noiseLevel'));
+  assert.equal(store.getState().params.rxVolume,.8);
+  assert.equal(store.getState().params.noiseLevel,.03);
+  assert.throws(()=>session.prepare('Do not make the audio louder').apply(actions('rxVolume')));
+  assert.deepEqual(session.prepare('Tune in to 9 kHz').inputs,['tune radio to value khz']);
+  store.reset();
 });

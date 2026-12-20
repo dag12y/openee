@@ -86,6 +86,9 @@ test('CommWorld command panel, scene, controls, audio and manual edits', { timeo
       await send('Show me inside the receiver', /Opened receiver X-ray/);
       await send('Reset the simulation', /Reset CommWorld/);
       assert.equal(await page.evaluate(() => window.patches.at(-1).mu), .75);
+      await send('Make the radio louder and turn the static down', /volume to 0.8, set channel noise to 0.03/);
+      await send('Tune in to City Radio', /Tuned to City Radio at 9 kHz/);
+      await send('Set car speed to 2x', /Set car speed to 2×/);
     }
     assert.deepEqual(errors, []);
   } finally {

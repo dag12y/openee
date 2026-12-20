@@ -55,7 +55,7 @@ export interface CommSimParams {
 
   // Transmitter & Channel
   txPowerW: number; // 1 .. 100 W
-  noiseLevel: number; // AWGN sigma (0 .. 0.25)
+  noiseLevel: number; // Noise floor control (0 .. 0.25)
   awgnEnabled: boolean;
   rxTuningFreqHz: number; // Receiver tuned frequency (4000 .. 16000 Hz)
   rxVolume: number; // 0 .. 1
@@ -74,7 +74,15 @@ export interface CommLayers {
   stationCutaway: boolean;
 }
 
+// Coordinates use scene units. The displayed map scale is 10 metres per unit.
+export const DEFAULT_WORLD = {
+  towerX: -16, towerZ: -26, height: 30.5, portableX: 4, portableZ: 4,
+  speed: 1, directional: false, bearing: 0, barrier: false, barrierX: 0, barrierZ: -18,
+  stations: false, stationPower: 25, selectivity: 1, reflections: false,
+};
+export type RadioWorld = typeof DEFAULT_WORLD;
 export interface CommWorldSnapshot {
+  world: RadioWorld;
   params: CommSimParams;
   layers: CommLayers;
   activeReceiverId: CommReceiverId;
@@ -170,7 +178,7 @@ export interface SignalJourneyStage {
   focusTarget: CommEquipmentId;
   description: string;
   equation: string;
-  signalKind: 'message' | 'carrier' | 'modulated' | 'tx' | 'rf-wave' | 'received' | 'demodulated' | 'recovered';
+  signalKind: 'message' | 'carrier' | 'modulated' | 'tx' | 'rf-wave' | 'received' | 'filtered' | 'demodulated' | 'recovered';
 }
 
 export const SIGNAL_JOURNEY_STAGES: readonly SignalJourneyStage[] = [
@@ -215,7 +223,7 @@ export const SIGNAL_JOURNEY_STAGES: readonly SignalJourneyStage[] = [
     cameraPreset: 'focus',
     focusTarget: 'transmitter',
     description: 'The RF power amplifier boosts the modulated signal to the configured transmit power level Pₜ so it can overcome path loss across the town.',
-    equation: 'P_T = \\frac{1}{T}\\int_0^T s_{\\mathrm{TX}}^2(t)\\,dt \\;\\text{[W]}',
+    equation: 's_{TX}(t)=s(t)\\sqrt{P_T/(20\\,\\mathrm{W})}',
     signalKind: 'tx',
   },
   {
@@ -247,9 +255,9 @@ export const SIGNAL_JOURNEY_STAGES: readonly SignalJourneyStage[] = [
     equipmentId: 'rx-residential',
     cameraPreset: 'focus',
     focusTarget: 'rx-residential',
-    description: 'The receiving antenna captures the weak RF signal. A resonant bandpass filter selects the tuned frequency fᵣₓ and rejects out-of-band energy.',
-    equation: 'H_{\\mathrm{RX}}(f) = \\frac{1}{\\sqrt{1 + Q^2\\left(\\frac{f}{f_{\\mathrm{rx}}}-\\frac{f_{\\mathrm{rx}}}{f}\\right)^2}}',
-    signalKind: 'received',
+    description: 'The receiving antenna captures the weak RF signal. The model applies a gain at each carrier. Double the selectivity to halve the half-power offset B.',
+    equation: 'H(f) = 1/\\sqrt{1 + ((f-f_{rx})/B)^4}',
+    signalKind: 'filtered',
   },
   {
     id: 'demodulation',
@@ -258,7 +266,7 @@ export const SIGNAL_JOURNEY_STAGES: readonly SignalJourneyStage[] = [
     equipmentId: 'rx-residential',
     cameraPreset: 'focus',
     focusTarget: 'rx-residential',
-    description: 'Depending on the modulation mode, an envelope detector (AM), coherent product detector + LPF (DSB-SC/SSB/VSB), or frequency discriminator (FM/PM) strips the carrier.',
+    description: 'Depending on the modulation mode, an envelope detector (AM), coherent product detector + LPF (DSB-SC/SSB/VSB), frequency discriminator (FM), or phase detector (PM) strips the carrier.',
     equation: '\\hat{m}(t) = \\mathrm{LPF}\\{\\mathcal{D}\\{r_{\\mathrm{IF}}(t)\\}\\}',
     signalKind: 'demodulated',
   },
@@ -270,7 +278,7 @@ export const SIGNAL_JOURNEY_STAGES: readonly SignalJourneyStage[] = [
     cameraPreset: 'focus',
     focusTarget: 'rx-residential',
     description: 'The audio amplifier scales the recovered waveform to drive the speaker cone. Compare what you hear across the Home, Car, Park, and Remote hilltop receivers.',
-    equation: 'y_{\\mathrm{spk}}(t) = G_{\\mathrm{vol}} \\cdot \\hat{m}(t)',
+    equation: 'y_{spk}(t) = G_{vol} \\tanh(1.6 \\hat{m}(t))',
     signalKind: 'recovered',
   },
 ] as const;
@@ -419,6 +427,7 @@ export const DEFAULT_LAYERS: CommLayers = {
 export function createInitialSnapshot(): CommWorldSnapshot {
   return {
     params: { ...DEFAULT_PARAMS },
+    world: { ...DEFAULT_WORLD },
     layers: { ...DEFAULT_LAYERS },
     activeReceiverId: 'residential',
     cameraMode: 'orbit',
@@ -438,6 +447,30 @@ export function createInitialSnapshot(): CommWorldSnapshot {
 }
 
 type Listener = (snapshot: CommWorldSnapshot) => void;
+
+// The companion analog lab supports carriers up to 20 kHz. The live scope
+// warns when a carrier and its nominal sidebands exceed the display band.
+const ranges = {
+  fcHz:[4500,20000], fmHz:[200,2400], AmV:[0.2,2], AcV:[0.1,10],
+  mu:[0.1,1.6], deltaFHz:[200,5000], kpRadPerV:[0.2,3], vestigeRatio:[0.1,0.5],
+  txPowerW:[1,100], noiseLevel:[0,0.25], rxTuningFreqHz:[4500,15000],
+  rxVolume:[0,1], localPhaseErrorDeg:[0,180],
+} as const;
+
+export function validRadioPatch(patch: Partial<CommSimParams>) {
+  return Object.entries(patch).every(([key,value]) => {
+    if (Object.hasOwn(ranges,key)) {
+      const [min,max] = ranges[key as keyof typeof ranges];
+      return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+    }
+    if (key === 'awgnEnabled') return typeof value === 'boolean';
+    if (key === 'customAudioName') return value === null || typeof value === 'string' && value.length <= 512;
+    if (typeof value !== 'string') return false;
+    if (key === 'audioSource') return ['tone','vocal','multi-tone','chirp','mic','custom'].includes(value);
+    if (key === 'scheme') return ['AM','DSB-SC','SSB','VSB','PM','FM'].includes(value);
+    return key === 'ssbSideband' && (value === 'USB' || value === 'LSB');
+  });
+}
 
 const SYNC_CHANNEL_NAME = 'openee-commworld-sync';
 
@@ -481,8 +514,8 @@ class CommWorldStore {
   }
 
   public updateParams(patch: Partial<CommSimParams>, syncExternal = true) {
+    if (!validRadioPatch(patch)) return;
     const nextParams = { ...this.state.params, ...patch };
-    // Keep tuning frequency synchronized automatically only when user explicitly moves fc? No, let detuning experiments work!
     this.state = {
       ...this.state,
       params: nextParams,

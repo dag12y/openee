@@ -1,10 +1,11 @@
+import { stations } from './broadcast';
 import React, { useEffect, useMemo, useRef } from 'react';
 import {
   CommReceiverId,
   CommSimParams,
   RECEIVERS,
   STATION_POS,
-  TOWER_POS,
+  type RadioWorld,
 } from './state';
 import {
   BUILDING_OBSTACLES,
@@ -17,6 +18,7 @@ import {
 
 export interface WorldMinimapProps {
   params: CommSimParams;
+  world: RadioWorld;
   activeReceiverId: CommReceiverId;
   carPos: { x: number; z: number };
   cameraPos: { x: number; z: number };
@@ -49,7 +51,7 @@ function mapToWorld(mx: number, my: number): { x: number; z: number } {
  * buildings, loop road, tower, moving receiver car, and camera position.
  */
 export const WorldMinimap: React.FC<WorldMinimapProps> = ({
-  params,
+  params, world,
   activeReceiverId,
   carPos,
   cameraPos,
@@ -60,23 +62,23 @@ export const WorldMinimap: React.FC<WorldMinimapProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const heatmapCanvas = useMemo(() => {
-    return buildCoverageHeatmapCanvas(params, 64);
-  }, [params.txPowerW, params.noiseLevel, params.awgnEnabled, params.fcHz, params.rxTuningFreqHz, params.fmHz, params.scheme, params.deltaFHz]);
+    return showCoverage ? buildCoverageHeatmapCanvas(params, 64, world) : null;
+  }, [world, showCoverage, params.txPowerW, params.noiseLevel, params.awgnEnabled, params.fcHz, params.rxTuningFreqHz, params.fmHz, params.scheme, params.deltaFHz]);
 
   const rxStatuses = useMemo(() => {
     return RECEIVERS.map((rx) => {
-      const px = rx.isMobile ? carPos.x : rx.baseX;
-      const pz = rx.isMobile ? carPos.z : rx.baseZ;
+      const px = rx.isMobile ? carPos.x : rx.id === "portable" ? world.portableX : rx.baseX;
+      const pz = rx.isMobile ? carPos.z : rx.id === "portable" ? world.portableZ : rx.baseZ;
       const prop = evaluatePropagation(
         px,
         pz,
         rx.antennaHeightM,
         params,
-        rx.id === 'residential' ? 'house-1' : rx.id === 'remote' ? 'remote-cabin' : undefined,
+        rx.id === 'residential' ? 'house-1' : rx.id === 'remote' ? 'remote-cabin' : undefined, world,
       );
       return { rx, x: px, z: pz, color: prop.colorHex, snr: prop.snrDb };
     });
-  }, [params, carPos.x, carPos.z]);
+  }, [params, world, carPos.x, carPos.z]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -96,7 +98,7 @@ export const WorldMinimap: React.FC<WorldMinimapProps> = ({
     ctx.fillRect(0, 0, MAP_SIZE, MAP_SIZE);
 
     // Draw cropped coverage heatmap thumbnail aligned to VIEW_HALF
-    if (showCoverage) {
+    if (showCoverage && heatmapCanvas) {
       const srcSpan = WORLD_HALF_SIZE * 2;
       const sx = ((WORLD_HALF_SIZE - VIEW_HALF) / srcSpan) * heatmapCanvas.width;
       const sy = ((WORLD_HALF_SIZE - VIEW_HALF) / srcSpan) * heatmapCanvas.height;
@@ -137,7 +139,17 @@ export const WorldMinimap: React.FC<WorldMinimapProps> = ({
     }
 
     // Tower
-    const tPos = worldToMap(TOWER_POS.x, TOWER_POS.z);
+    if (world.stations) for (const station of stations) {
+      const {mx, my} = worldToMap(station.x, station.z);
+      ctx.fillStyle = '#0e7490';
+      ctx.fillRect(mx - 3, my - 3, 6, 6);
+    }
+    if (world.barrier) {
+      const {mx, my} = worldToMap(world.barrierX, world.barrierZ);
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(mx - 3, my - 5, 6, 10);
+    }
+    const tPos = worldToMap(world.towerX, world.towerZ);
     ctx.fillStyle = '#dc2626';
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 1.5;
