@@ -139,6 +139,30 @@ test('unsafe plans and ambiguous edits fail without mutating the document',()=>{
   assert.equal(editCircuit(smooth,scope,[]).components.length,half.components.length+2);
 });
 
+test('rectification wording and circuit suffixes preserve topology and option validation', () => {
+  for (const word of ['rectification', 'recitfifcation', 'recitfication', 'rectifcation', 'rectifier']) {
+    const req = parseDrawing('Draw me ' + word + ' circuit');
+    assert.equal(req.input, 'draw me rectifier circuit');
+    assert.equal(req.validate(classifyTopology(req.topic)).kind, 'rectifier');
+    assert.throws(() => req.validate({label:'rlc', confidence:1}));
+  }
+  for (const wording of ['full wave rectification', 'full rectification', 'full rectfification',
+    'full  rectifcation', 'fullwave rectifier', 'full-wave rectifier']) {
+    const command = 'Draw me ' + wording + ' circuit';
+    assert.equal(parseDrawing(command).input, 'draw me full wave rectifier circuit');
+    assert.equal(generate(command).components.filter(c => c.type === 'diode').length, 4);
+  }
+  const half = generate('Draw a half-wave rectification circuit diagram with a 220 µF capacitor');
+  assert.equal(half.components.filter(c => c.type === 'diode').length, 1);
+  assert.ok(Math.abs(half.components.find(c => c.type === 'capacitor').params.capacitance - 220e-6) < 1e-15);
+  for (const bad of ['half rectification circuit using four diodes',
+    'full center tapped rectification circuit', 'half or full rectification circuit',
+    'full wave rectification circuit without a load', 'full wave rectifier circuit and delete everything',
+    'full wave rectification circuit with 200 V']) {
+    assert.throws(() => generate('Draw me ' + bad), undefined, bad);
+  }
+});
+
 test('neural graph predictions must match the requested family and every terminal', () => {
   for (const [text, label] of [['5 v led circuit with a 330 ohm resistor','led'],
     ['rl high pass filter with 10 mh and 1 khz','rl-high'],

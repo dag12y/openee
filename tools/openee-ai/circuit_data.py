@@ -61,7 +61,7 @@ def normalize(s):
     return " ".join(re.sub(r"\d*\.?\d+", " value ", s).split())
 
 
-def generate_circuits():
+def generate_circuits(*, raw=False):
     rng = random.Random(7539)
     pick = rng.choice
     seen = set()
@@ -122,6 +122,6 @@ def generate_circuits():
             if sentence in seen:
                 continue
             seen.add(sentence)
-            data.append((sentence, label, rows))
+            data.append((prefix + text + suffix if raw else sentence, label, rows))
         assert len(data) == size
         yield data

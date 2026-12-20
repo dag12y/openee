@@ -14,3 +14,6 @@ build/
 .env.*
 !.env.example
 .DS_Store
+
+# Locally exported, opt-in Circuit Sandbox Qwen pilot
+/public/assets/sandbox-qwen-v2/

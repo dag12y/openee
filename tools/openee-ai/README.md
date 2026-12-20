@@ -148,3 +148,31 @@ For an RC cutoff request, C = 1 / (2π R f) with a default resistance of 1 kΩ. 
 The default rectifier uses 10 V peak at 50 Hz and a 1 kΩ load. The default smoothing capacitor is 100 µF. The divider assumes negligible external load and computes the upper resistance as R_lower × (Vin / Vout − 1). The lower arm defaults to 1 kΩ. A 12 V to 5 V request therefore uses 1.4 kΩ over 1 kΩ. Real loads change this ratio. Select one resistor for parallel additions when several exist. The scope measures channel 1 relative to the other end of the selected resistor. Edits use the same undo history and solver as manual edits.
 
 Under `apps/web/src/ai`, `circuit-plan.ts` defines the grammar, numerical limits and row checks. `draw.ts` routes requests, `drawing-model.worker.ts` computes predictions and `schematic.ts` calls the layout in `circuit-graph.ts`. That file also builds edits on a copy. `lab-session.ts` and `circuit-bridge.ts` pass edit requests to `circuit/CircuitSandbox.tsx` for validation, undo and simulation. The web tests `drawing.test.mjs` and `drawing.browser.test.mjs` check circuit topology, invalid input, edit isolation and representative ngspice voltages.
+
+## Experimental Qwen for Circuit Sandbox
+
+Open `#/labs/circuit-sandbox`, choose **OpenEE AI**, then select **Experimental Qwen**. This choice lasts until the panel unmounts. Only the Circuit Sandbox mount in `src/ai/mount.tsx` enables the option. A small manifest check runs when that panel opens. If the export is absent the compact model remains available. The first drawing or circuit edit after opting in loads the larger worker and weights. Deselecting Qwen releases its worker. CommWorld, other labs and simulation parameter adjustments do not use it.
+
+The pilot adapts [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/tree/7ae557604adf67be50417f59c2c2f167def9a775) for short structured answers. The interface asks for an intent followed by component connections. For the six new graph families, the worker proposes the exact rows from the validated design and Qwen checks them in one causal pass. This speculative check took about 4.8 seconds after model initialization on the test PC. Other circuit requests use greedy generation, which can be slower. The existing editor still checks the intent, complete connections, value ranges and active document. The model can misunderstand informal instructions. No generated code runs. Its first-token probability is an initial confidence check.
+
+The new worker uses existing ONNX Runtime Web and tokenizer dependencies. The model uses 24 layers of grouped-query attention with a key and value cache. It accepts at most 176 input tokens including the system instruction and generates at most 80 tokens. Browser memory consumption exceeds the download size. On low-memory devices use the compact model. `inference.ts` retains its 100 MB limit for all ordinary assets. The Qwen graph alone has an explicit 300 MB limit.
+
+### Reproduction
+
+Run the following from `tools/openee-ai`. The submission command starts a private job and consumes Kaggle GPU quota. Existing results can be downloaded without another training run. The submission script specifies the original author's Kaggle account. Change its job ID and title for another account. The job uses PEFT 0.16.0 for LoRA in the remote Python environment only. It installs no additional app dependencies.
+
+```sh
+python -m unittest test_qwen test_circuit_data test_dataset
+python submit_qwen.py
+kaggle kernels status dagmyibabe/openee-sandbox-qwen
+kaggle kernels output dagmyibabe/openee-sandbox-qwen -p artifacts/qwen-v2 -o
+hf download Qwen/Qwen2.5-0.5B-Instruct config.json generation_config.json tokenizer.json tokenizer_config.json LICENSE model.safetensors --revision 7ae557604adf67be50417f59c2c2f167def9a775 --local-dir artifacts/qwen-base
+OMP_NUM_THREADS=3 .venv/bin/python export_qwen.py artifacts/qwen-base artifacts/qwen-v2/sandbox-qwen artifacts/qwen-web-v2
+.venv/bin/python evaluate_qwen.py artifacts/qwen-v2/sandbox-qwen artifacts/qwen-web-v2
+```
+
+`qwen_data.py` builds the pilot from the unmasked text in `circuit_data.py` plus additional examples. `test_qwen.py` checks split isolation and output vocabulary. `train_qwen.py` simulates the browser's signed four-bit rounding in groups of 64 weights on a frozen base. The GPU uses expanded FP16 tensors for multiplication. Rank-16 adapters modify the attention projections. Cross-entropy excludes the instructions and padding. `export_qwen.py` stores the int4 weights in ONNX MatMulNBits blocks. The input embedding and output projection share the same packed bytes. The adapter updates remain separate FP32 matrix products so merging and rounding cannot erase them.
+
+`evaluate_qwen.py` scores raw outputs before editor validation. On the 36 development cases, the compact encoder scored 19/36 complete matches, the Kaggle adapter scored 30/36, and the CPU ONNX export scored 29/36. On a separately written 36-case set, those scores were 26/36, 31/36 and 30/36. The exported Qwen model got all 12 independent graph prompts right. The synthetic set shares patterns with training, so its high scores are a consistency check only. Handwritten sets are small and do not represent general English. These measurements cover intent and connection rows, not engineering values or solver accuracy. The browser test exercises two full-wave phrasings and a misspelling through the panel, verifies that a wrong rectifier is rejected without changing the circuit, and confirms Qwen sends no requests from other labs. Use ngspice tests for numerical behavior.
+
+After checking the results, copy the export directory to `public/assets/sandbox-qwen-v2` under the repository root. The directory is ignored by Git. It is served locally and copied by Vite during production builds. Keep the original license with the derivative model. Use a new directory version when changing weights to prevent stale caches. From `apps/web` run `npm run build` and `node --test tests/sandbox-qwen.browser.test.mjs`. This test also covers installations without the export.

@@ -8,11 +8,12 @@ import { modelRoot } from './release';
 const initialStatus = 'Local AI · 5 MB circuit or 38 MB simulation + shared runtime';
 const button = 'cursor-pointer rounded-md border border-[var(--border)] bg-[var(--raised)] px-2 py-1.5 text-left hover:border-[var(--action)] disabled:opacity-50';
 
-export function CommandPanel({ target, onChange, coverage, lab }: {
+export function CommandPanel({ target, onChange, coverage, lab, sandbox }: {
   target: CommandTarget;
   onChange?: () => void;
   coverage?: boolean;
   lab?: string;
+  sandbox?: boolean;
 }) {
   const [examples, setExamples] = useState<string[]>([]);
   const worker = useRef<Worker | null>(null);
@@ -21,6 +22,18 @@ export function CommandPanel({ target, onChange, coverage, lab }: {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState('');
+  const [available, setAvailable] = useState(false);
+  const [qwen, setQwen] = useState(false);
+  useEffect(() => {
+    if (!sandbox || !open || available) return;
+    const abort = new AbortController();
+    // Only a local export with a manifest enables this experiment.
+    fetch('/assets/sandbox-qwen-v2/sandbox.json', { signal: abort.signal, credentials: 'omit' })
+      .then(response => response.ok ? response.json() : null)
+      .then(info => { if (!abort.signal.aborted && info?.base === 'Qwen/Qwen2.5-0.5B-Instruct') setAvailable(true); })
+      .catch(() => {});
+    return () => abort.abort();
+  }, [sandbox, open, available]);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(initialStatus);
   const [log, setLog] = useState<{ command: string; reply: string; error: boolean }[]>([]);
@@ -84,7 +97,9 @@ export function CommandPanel({ target, onChange, coverage, lab }: {
       setBusy(true);
       setStatus('Starting local inference…');
       const active = circuit ? drawingWorker : worker;
-      const client = active.current ??= circuit
+      const client = active.current ??= circuit && sandbox && qwen
+        ? new Worker(new URL('./sandbox-qwen.worker.ts', import.meta.url), { type: 'module' })
+        : circuit
         ? new Worker(new URL('./drawing-model.worker.ts', import.meta.url), { type: 'module' })
         : new Worker(new URL('./classifier.worker.ts', import.meta.url), { type: 'module' });
       const fail = (message: string) => {
@@ -127,6 +142,16 @@ export function CommandPanel({ target, onChange, coverage, lab }: {
           if (e.key === 'Escape') { e.stopPropagation(); close(); }
         }} className="mt-1.5 flex max-h-[calc(100dvh-184px)] w-[min(370px,calc(100vw-24px))] flex-col gap-3 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--panel)] p-3 shadow-lg select-text">
           {lab && <strong className="text-sm">{lab}</strong>}
+          {sandbox && available && <label className="flex items-center gap-2">
+            <input type="checkbox" checked={qwen} disabled={busy}
+              onChange={event => {
+                drawingWorker.current?.terminate();
+                drawingWorker.current = null;
+                setQwen(event.target.checked);
+                setStatus(event.target.checked ? 'Qwen · loads on next circuit request' : initialStatus);
+              }} />
+            Experimental Qwen · 294 MB on first use
+          </label>}
           <div className="flex items-center gap-2">
             <span role="status" className="grow text-[var(--muted)]">{status}</span>
             <button type="button" disabled={busy || (!log.length && lab !== 'Circuit Simulation')} className={button} onClick={() => run('Undo', true)}>

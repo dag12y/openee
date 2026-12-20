@@ -60,14 +60,22 @@ export function validatePlan(d: Design, rows: unknown): CircuitPlan {
   return { ...d, rows: expected };
 }
 
+// "Full rectification" and "fullwave rectifier" both mean full-wave.
+// Tolerate typos in the middle of "rectification" without discarding
+// qualifiers (e.g. centre-tapped), units or additional instructions.
+export function normalizeRectifier(input: string) {
+  return input.replace(
+    /\b(?:(half|full)(?:[ ‑–-]?wave)? ?)?(?:rectifi?er|rec(?:ti?|it)f[if]{0,3}cation)\b/g,
+    (_, cycle?: string) => cycle ? `${cycle} wave rectifier` : 'rectifier',
+  );
+}
+
 export function parseDesign(input: string) {
-  const body = input
+  const body = normalizeRectifier(input)
     .replace(/[-‑–](?=[a-z])/g, ' ')
-    .replace(/\brectifer\b/g, 'rectifier')
     .replace(/\bcap(?:aciter|acitor)\b/g, 'capacitor')
     .replace(/\bdivder\b/g, 'divider')
     .replace(/^(\d*\.?\d+ ?v) to (\d*\.?\d+ ?v) (?:voltage )?divider\b/, 'divider from $1 to $2')
-    .replace(/\brectification\b/, 'rectifier')
     .replace(/^(?:single|one) diode rectifier|^half wave diode rectifier|^hwr\b/, 'half wave rectifier')
     .replace(/^(?:half|full) wave ac to dc converter/, (term) => term.split(' ')[0] + ' wave rectifier')
     .replace(/^(?:(?:4|four) )?diode bridge(?: rectifier)?|^full bridge rectifier/, 'bridge rectifier')
@@ -78,7 +86,7 @@ export function parseDesign(input: string) {
     /^(?:voltage |potential |resistive )?divider (?:that converts |to drop |to reduce |from |for )?(\d*\.?\d+) ?(?:volts?|v) (?:down )?to (\d*\.?\d+) ?(?:volts?|v)(.*)$/.exec(
       body,
     );
-  const rect = /^(half wave|full wave(?: bridge)?|bridge) rectifier(?: using (?:four|4) diodes)?(.*)$/.exec(body);
+  const rect = /^(half wave|full wave(?: bridge)?|bridge) rectifier(?: circuit(?: diagram)?| diagram| schematic)?(?: using (?:four|4) diodes)?(.*)$/.exec(body);
   const rl = /^rl (low|high) pass(.*)$/.exec(body);
   const led =
     body === 'led rectifier'

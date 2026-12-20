@@ -7,7 +7,7 @@ function status(message: string) {
   self.postMessage({ status: message });
 }
 
-async function download(url: string, title: string) {
+export async function download(url: string, title: string, limit = 100_000_000) {
   // Only immutable Hub revisions and versioned application assets are persisted.
   const persistent = url.startsWith('https://huggingface.co/') || import.meta.env.PROD;
   const cache = persistent && 'caches' in self
@@ -27,7 +27,7 @@ async function download(url: string, title: string) {
     if (done) break;
     chunks.push(value);
     bytes += value.length;
-    if (bytes > 100_000_000) throw new Error('Model asset exceeds the download limit.');
+    if (bytes > limit) throw new Error('Model asset exceeds the download limit.');
     if (bytes - last >= 500_000) {
       last = bytes;
       const progress = size ? `${Math.min(100, Math.floor(bytes / size * 100))}%` : `${(bytes / 1e6).toFixed(1)} MB`;

@@ -79,6 +79,7 @@ test('ngspice solves generated bridges, smoothing, edits and dividers', {timeout
   try {
     for (const [command,range] of [
       ['Build a full-wave bridge rectifier using four diodes.', [4.5,7.2]],
+      ['draw me full wave rectification circuit', [4.5,7.2]],
       ['Draw a half-wave rectifier with a smoothing capacitor.', [6,10]],
       ['Can you design a 5 V LED circuit with a 330 ohm resistor?', [1.1,3.4]],
       // |H| = R / hypot(R, 2πfL) or 2πfL / hypot(R, 2πfL). Input is 10 V peak.
@@ -150,6 +151,8 @@ test('Circuit AI recognizes the legacy families and all 18 supported connection 
         if (/rectifier|divider/.test(circuit)) options.push(' with a smoothing capacitor',' with a capacitor to reduce ripple and an oscilloscope');
         for (const option of options) commands.push('I need a '+circuit+option);
       }
+      commands.push('draw me full rectfification circuit', 'draw me full rectification circuit',
+        'draw me recitfifcation circuit', 'draw me rectification circuit');
       const results = [];
       for (const command of commands) {
         const req = parseDrawing(command);
@@ -172,6 +175,10 @@ test('Circuit AI recognizes the legacy families and all 18 supported connection 
       return results;
     });
     assert.equal(new Set(groups).size,34);
+    for (const rows of groups.slice(-4, -2)) {
+      assert.equal(rows.split(',').filter(row=>row.startsWith('diode ')).length, 4);
+    }
+    assert.deepEqual(groups.slice(-2), ['rectifier', 'rectifier']);
   } finally {
     await browser.close();
     await server.close();

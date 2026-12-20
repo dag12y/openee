@@ -1,4 +1,4 @@
-import {parseDesign, validatePlan, type CircuitPlan} from './circuit-plan';
+import { normalizeRectifier, parseDesign, validatePlan, type CircuitPlan } from './circuit-plan';
 import type { CommSimParams } from '../modules/commworld/state';
 import type { Prediction } from './commands';
 
@@ -74,8 +74,10 @@ const grounds: Record<string, RegExp> = {
 };
 
 export function parseDrawing(text: string, params?: CommSimParams) {
+  // Use the same corrected wording for the worker and its grounding checks.
+  const input = normalizeRectifier(text.trim().toLowerCase().replace(/\s+/g, ' '));
   const match = /^(?:please |pls |kindly )?(?:(?:can|could|would|will) you )?(?:please )?(?:draw|put together|i need(?! you to )|i want(?! to )|i'd like(?! you to )|show me(?= (?:an? |the )(?:[^.]*\b(?:circuit|filter|divider|rectifier|resistors|transmitter|led|bridge)\b))|build|create|sketch|design|generate|make(?= (?:me |a |an |the (?!(?:radio|sound|audio|signal|volume|noise|carrier|message|frequency)\b)|this circuit|my current transmitter))|wire up)(?: me)? (.+)$/
-    .exec(text.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.!?]$/, ''));
+    .exec(input.replace(/[.!?]$/, ''));
   if (!match) return;
   if (text.length > 300) return unrecognized();
   let body = match[1]!.replace(/^(?:a |an |the )?(?:(?:circuit|schematic|diagram)(?: diagram)? (?:of|for) (?:a |an |the )?)?/, '')
@@ -87,7 +89,7 @@ export function parseDrawing(text: string, params?: CommSimParams) {
   if (body === 'rectifier with led load') body = 'rectifier led';
   const design = parseDesign(body);
   if (design) return {
-    topic: design.topic, input: text,
+    topic: design.topic, input,
     validate(prediction: Prediction & {rows?: unknown}): Drawing {
       const label = design.design.family === 'divider' ? 'ratio' : design.design.family;
       if (prediction.label !== 'net' && (prediction.label !== label || !Number.isFinite(prediction.confidence)
@@ -111,7 +113,7 @@ export function parseDrawing(text: string, params?: CommSimParams) {
   if (amount) topic = topic.slice(amount[1]!.length + 1);
   if (!/^[a-z]+(?: [a-z]+){0,11}$/.test(topic)) return unrecognized();
   return {
-    topic, input: current ? `Draw a ${topic} transmitter` : text,
+    topic, input: current ? `Draw a ${topic} transmitter` : input,
     validate(prediction: Prediction): Drawing {
       const {label: kind, confidence} = prediction;
       const base = Object.hasOwn(analogPresets, kind)
