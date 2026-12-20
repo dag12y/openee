@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
-import { preview } from 'vite';
+import { preview, createServer } from 'vite';
 
 test('Draw actual editable circuits, preserve work, simulate and undo', {timeout:120000}, async () => {
   const server = await preview({preview:{host:'127.0.0.1',port:0}});
@@ -9,7 +9,10 @@ test('Draw actual editable circuits, preserve work, simulate and undo', {timeout
     args:['--enable-unsafe-swiftshader']});
   try {
     const page = await browser.newPage({viewport:{width:1440,height:900}});
-    const errors = [];
+    const errors = [], modelRequests = [];
+    page.on('request', request => {
+      if (/circuit-ai-v1|huggingface\.co/.test(request.url())) modelRequests.push(request.url());
+    });
     page.on('pageerror', e => errors.push(e.message));
     const origin = 'http://127.0.0.1:' + server.httpServer.address().port;
     const open = () => page.getByRole('button', {name:'OpenEE AI',exact:true}).click();
@@ -25,10 +28,16 @@ test('Draw actual editable circuits, preserve work, simulate and undo', {timeout
     await send('Draw me a circuit');
     await page.getByText(/Which circuit/).waitFor();
     assert.equal(await saved(), null);
+    assert.deepEqual(modelRequests, []);
     await send('Draw a voltage divider with R1 = 1 kΩ and R2 = 2 kΩ and a 9 V battery');
     await page.getByText(/Drew Voltage divider/).waitFor();
     await page.waitForFunction(() => [...document.querySelectorAll('g.cs-comp')].some(c =>
       c.textContent.includes('VM1') && /6\.0+\s*V/.test(c.textContent)));
+    assert.equal(modelRequests.length, 4);
+    assert.ok(modelRequests.every(url=>url.startsWith(origin+'/assets/circuit-ai-v1/')));
+    // The CommWorld panel creates a separate worker and should use the cached assets.
+    await page.route('**/circuit-ai-v1/*', route=>route.abort());
+    await page.route('**/*.wasm', route=>route.abort());
     const original = await saved();
     assert.equal(original.components.length, 5);
     assert.equal(original.wires.length, 6);
@@ -49,6 +58,7 @@ test('Draw actual editable circuits, preserve work, simulate and undo', {timeout
     await open();
     await send('Draw my current transmitter');
     await page.getByText(/Used the AM preset/).waitFor();
+    assert.equal(modelRequests.length, 4);
     const transmitter = await saved();
     assert.deepEqual(transmitter.components.slice(0,5), original.components);
     assert.equal(transmitter.components.find(c => c.params.label === 'Vc').params.frequency, 10000);
@@ -60,5 +70,110 @@ test('Draw actual editable circuits, preserve work, simulate and undo', {timeout
   } finally {
     await browser.close();
     await new Promise(resolve => server.httpServer.close(resolve));
+  }
+});
+
+test('ngspice solves generated bridges, smoothing, edits and dividers', {timeout:120000}, async () => {
+  const server = await preview({preview:{host:'127.0.0.1',port:0}});
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium'});
+  try {
+    for (const [command,range] of [
+      ['Build a full-wave bridge rectifier using four diodes.', [4.5,7.2]],
+      ['Draw a half-wave rectifier with a smoothing capacitor.', [6,10]],
+      ['Can you design a 5 V LED circuit with a 330 ohm resistor?', [1.1,3.4]],
+      // |H| = R / hypot(R, 2πfL) or 2πfL / hypot(R, 2πfL). Input is 10 V peak.
+      ['I need an RL low-pass filter with a 10 mH inductor.', [6.8,7.3]],
+      ['Draw an RL high-pass filter with 10 mH and 1 kHz.', [.40,.49]],
+      ['Design a voltage divider that converts 12 V to 5 V.', [4.99,5.01]],
+    ]) {
+      const page = await browser.newPage({viewport:{width:1440,height:900}});
+      await page.addInitScript(()=>{
+        window.Worker = class extends Worker {
+          constructor(...args) {
+            super(...args);
+            this.addEventListener('message', ({data})=>{
+              if (data.type === 'snapshot' && data.snapshot?.voltmeters?.[0]?.connected)
+                window.reading = data.snapshot.voltmeters[0].vTotalRms;
+            });
+          }
+        };
+      });
+      await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/#/labs/circuit-sandbox');
+      await page.locator('svg.cs-canvas').waitFor();
+      await page.getByRole('button',{name:'OpenEE AI',exact:true}).click();
+      const send = async (text,reply) => {
+        const input = page.getByLabel('Simulation command',{exact:true});
+        await input.fill(text);
+        await input.press('Enter');
+        await page.getByText(reply).first().waitFor();
+      };
+      await send(command,/Drew /);
+      await page.getByText(/Circuit AI · WASM/).waitFor();
+      await page.waitForFunction(()=>window.reading>0);
+      const reading = await page.evaluate(()=>window.reading);
+      assert.ok(reading>=range[0] && reading<=range[1],command+' measured '+reading);
+      if(command.startsWith('Build')){
+        await send('Replace R1 with a 10 kΩ resistor.',/Set R1 to 10000 Ω/);
+        await send('Add a capacitor to reduce ripple.',/Added 100 µF/);
+        await send('Add an oscilloscope across the load.',/Added an oscilloscope/);
+        assert.equal(await page.locator('g.cs-comp').count(),10);
+        await send('Undo',/Undid the last drawing/);
+        assert.equal(await page.locator('g.cs-comp').count(),9);
+      }
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+    await new Promise(resolve=>server.httpServer.close(resolve));
+  }
+});
+
+test('Circuit AI recognizes the legacy families and all 18 supported connection sets in WASM', {timeout:60000}, async () => {
+  const server = await (await createServer({server:{host:'127.0.0.1',port:0,hmr:false,watch:null}})).listen();
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium'});
+  try {
+    const page = await browser.newPage();
+    await page.goto('http://127.0.0.1:'+server.httpServer.address().port);
+    const groups = await page.evaluate(async () => {
+      const { parseDrawing } = await import('/src/ai/draw.ts');
+      const { schematic } = await import('/src/ai/schematic.ts');
+      const { compileCircuitToSpice } = await import('/src/circuit/netlist.ts');
+      const worker = new Worker('/src/ai/drawing-model.worker.ts',{type:'module'});
+      const commands = ['a simple RC low pass filter', 'a high-pass filter', 'a voltage divider',
+        'three resistors in series', 'a circuit with a 9 V battery and four resistors in parallel',
+        'a series RLC circuit','a rectifier with LED load','an inverting op amp','an AM radio',
+        'a noise filter','an AM transmitter','a DSB-SC modulator','an SSB receiver','a VSB modulator',
+        'an FM transmitter','a PM circuit'].map(t=>'Could you draw me '+t+'?');
+      for (const circuit of ['single diode rectifier', 'full-wave bridge rectifier',
+        'potential divider for 9 volts down to 3 volts','LED circuit','RL low-pass filter','RL high-pass filter']) {
+        const options = ['', ' with an output scope'];
+        if (/rectifier|divider/.test(circuit)) options.push(' with a smoothing capacitor',' with a capacitor to reduce ripple and an oscilloscope');
+        for (const option of options) commands.push('I need a '+circuit+option);
+      }
+      const results = [];
+      for (const command of commands) {
+        const req = parseDrawing(command);
+        const data = await new Promise((resolve,reject) => {
+          worker.onerror = e => reject(new Error(e.message));
+          worker.onmessage = e => {if (!e.data.status) resolve(e.data)};
+          worker.postMessage({command:req.input,topic:req.topic});
+        });
+        if (!data.backend?.includes('WASM')) throw new Error(data.error || data.backend);
+        try {
+          const drawing = req.validate(data.predictions[0]);
+          const doc = schematic(drawing);
+          if (!compileCircuitToSpice(doc.components,doc.wires).canSimulate) throw new Error('invalid netlist');
+          results.push(drawing.plan?.rows.join(',') ?? drawing.kind);
+        } catch (e) {
+          throw new Error(command+' '+JSON.stringify(data.predictions)+' '+e.message);
+        }
+      }
+      worker.terminate();
+      return results;
+    });
+    assert.equal(new Set(groups).size,34);
+  } finally {
+    await browser.close();
+    await server.close();
   }
 });

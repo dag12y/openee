@@ -1,3 +1,4 @@
+import { layout } from './circuit-graph';
 import { CIRCUIT_PRESETS, createComponent, formatEngineering } from '../circuit/catalog';
 import type { CircuitDocument, CircuitComponent, ComponentType, CircuitWire } from '../circuit/types';
 import { analogPresets, type Drawing } from './draw';
@@ -47,6 +48,7 @@ const presets: Record<string, string> = {
 };
 
 export function schematic(drawing: Drawing): CircuitDocument {
+  if (drawing.plan) return layout(drawing.plan);
   const { kind, values } = drawing;
   if (['series', 'parallel', 'divider'].includes(kind)) return resistorNetwork(drawing);
   const preset = CIRCUIT_PRESETS.find(p => p.id === presets[kind]);

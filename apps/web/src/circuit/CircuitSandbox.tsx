@@ -1,3 +1,4 @@
+import { editCircuit } from "../ai/circuit-graph";
 import { attachEditor } from "../ai/circuit-bridge";
 import { schematic } from "../ai/schematic";
 import { analogPresets, type Drawing } from "../ai/draw";
@@ -1055,13 +1056,35 @@ export function CircuitSandbox({ initialLaunch }: { initialLaunch?: CircuitLaunc
 
   useEffect(() => attachEditor({
     insert: insertDrawing,
+    edit(edit) {
+      if (paramBatchTimerRef.current !== null || moveStartRef.current) throw new Error("Finish the current edit first.");
+      const next = editCircuit({version:1, name:circuitName, components, wires}, edit, selectedCompIdsRef.current);
+      const validated = validateCircuitPayload(next);
+      if (!validated.ok || next.components.length > 250 || next.wires.length > 500 ||
+          !compileCircuitToSpice(next.components, next.wires).canSimulate) {
+        throw new Error("The edited circuit failed validation. Check the connections.");
+      }
+      const prev = cloneState(components, wires);
+      prev.drawing = {name:circuitName, presetId, zoom, pan};
+      pushHistorySnapshot(prev);
+      setComponents(next.components);
+      setWires(next.wires);
+      setEditingCompId(null);
+      pushCircuitToWorker(next.components, next.wires, 0, false);
+      if (edit.kind === "replace") {
+        const unit = edit.label.startsWith("R") ? "Ω" : edit.label.startsWith("C") ? "F" : "H";
+        return `Set ${edit.label} to ${edit.value} ${unit}.`;
+      }
+      const part = edit.kind === "scope" ? "an oscilloscope" : Number((edit.capacitance * 1e6).toPrecision(10)) + " µF";
+      return `Added ${part} across ${edit.label ?? "the load"}.`;
+    },
     undoDrawing() {
       if (!past.at(-1)?.drawing || paramBatchTimerRef.current !== null || moveStartRef.current) return false;
       handleUndo();
       return true;
     },
   }, (text, error) => setIoNotice({kind: error ? "error" : "info", text})),
-    [components, wires, past, circuitName, presetId, zoom, pan, handleUndo]);
+    [components, wires, past, circuitName, presetId, zoom, pan, handleUndo, selectedCompIds]);
 
   const handleClearCanvas = () => {
     pushHistorySnapshot(cloneState(components, wires));

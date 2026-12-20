@@ -14,9 +14,9 @@ Open **OpenEE AI** and ask for a schematic. This opens Circuit Simulation or add
 - “Build a series RLC circuit with R = 40 Ω, L = 100 mH and C = 1 µF.”
 - In CommWorld, “Draw my current transmitter” uses the corresponding analog preset and the active carrier and message frequencies. The preset approximates the transmitter. It cannot reproduce the 3D radio channel or propagation. Incompatible frequencies are rejected.
 
-The drawing model recognizes 16 circuit families. Series and parallel resistor networks support two to six resistors. The voltmeter measures the last resistor. The two-resistor divider defaults to 9 V and 1 kΩ per resistor. RC low-pass, RC high-pass and series RLC accept component and AC source values. Inverting op-amp, rectifier, wireless AM radio, noise filter and the six analog schemes use existing example circuits. Arbitrary wiring and unsupported combinations are rejected. Ask “Draw me a circuit” to see examples.
+The circuit encoder supports the original 16 drawing categories and six connection-based designs detailed below. Series and parallel resistor networks support two to six resistors. The voltmeter measures the last resistor. The two-resistor divider defaults to 9 V and 1 kΩ per resistor. RC low-pass, RC high-pass and series RLC accept component and AC source values. Inverting op-amp, rectifier, wireless AM radio, noise filter and the six analog schemes use existing example circuits. Arbitrary wiring and unsupported combinations are rejected. Ask “Draw me a circuit” to see examples.
 
-Run `uv run --no-project --python 3.12 python tools/openee-ai/train_circuits.py` from the repository root to reproduce the small classifier on CPU. Training uses 130 labeled phrases with a bag-of-words softmax model including a rejection class. The 12,643-byte weights ship with the drawing worker. The classifier matched 17/17 held-out topology phrases. This small check only measures classification. It does not measure open-ended circuit design. The published FLAN model is unchanged.
+Run `uv run --no-project --python 3.12 python tools/openee-ai/train_circuits.py` from the repository root to reproduce the offline fallback classifier on CPU. Training uses 130 labeled phrases with a bag-of-words softmax model including a rejection class. The 12,643-byte weights ship with the drawing worker for initialization failures. The classifier matched 17/17 held-out topology phrases. This small check only measures classification. It does not measure open-ended circuit design. The published FLAN model is unchanged.
 
 The parser checks the complete topology description, supported components, values and units. The circuit builder creates the component graph or adapts a preset. The editor validates pin references and compiles the diagram before insertion. Run `node --test tests/drawing.test.mjs` in `apps/web` for the classifier and topology checks, and `npm run test:ai` for production browser verification.
 
@@ -41,12 +41,14 @@ To register a bounded lab control, add `data-ai="carrier frequency" data-unit="H
 
 ## CommWorld behavior
 
+The FLAN-T5-small checkpoint is unchanged. `ai/environment.ts` normalizes informal instructions such as “Make the radio louder and turn the static down” before classification. It also matches complete individual station and environment commands using the live station list and slider bounds. Try “Tune in to Community Radio”, “Set car speed to 1.5x”, “Point the antenna at 90 degrees”, “Add a barrier” or “Enable delayed echo”. These commands share the session’s undo and stale-state protection. Use a playback button to start audio.
+
 - `apps/web/src/ai/classifier.worker.ts` runs a generic classifier with `@huggingface/tokenizers` and `onnxruntime-web`. Vite prebundles worker imports in development to prevent a page reload on the first command. The production worker is lazy. WebGPU uses WASM for unsupported nodes, and CPU inference is available when GPU initialization or execution fails.
 - `apps/web/src/modules/commworld/ai/` contains the CommWorld command session and numeric limits. Other labs can supply their own model URL, labels, validator and state transition without changing the worker.
 - The worker returns one target and confidence per clause. No generated numbers or executable text cross the state boundary. Only a grounded target at confidence ≥0.5 with a fully consumed instruction can change the simulation. The controller rejects the entire batch on error or a stale snapshot. Requests are limited to 300 characters and six clauses, each at most 120 characters and 40 tokens.
 - Relative commands move one slider step by default. “Increase by” adds an amount, “increase to” sets a destination, and double or halve multiplies the current value. Frequencies use Hz unless kHz is specified. Bare amplitude selects message amplitude. Percent volume and AM depth use fractions. A single preceding numeric target supplies “it”. Manual and external changes invalidate context and undo. The controller keeps at most ten prior snapshots and twenty messages.
-- AM index, FM deviation, PM sensitivity, VSB ratio and SSB sideband imply their respective modes. Carrier changes preserve intentional detuning. Noise level changes enable AWGN. Independent interferers and digital modulation are unsupported. The eight existing experiment presets, reset and undo are standalone commands.
-- `state.ts` publishes one parameter diff for a committed snapshot through the existing event and BroadcastChannel mechanisms. `experiments.ts` defines the shared transition for the manual and natural-language controls. `CommWorldView.tsx` still drives the original waveform, scene and audio engines.
+- AM index, FM deviation, PM sensitivity, VSB ratio and SSB sideband imply their respective modes. Carrier changes preserve intentional detuning. Noise level changes enable AWGN. The four city stations can compete with the studio. Digital modulation is unsupported. The eight existing experiment presets, reset and undo are standalone commands.
+- `state.ts` publishes one parameter diff for a committed snapshot through the existing event and BroadcastChannel mechanisms. `experiments.ts` defines the shared transition for the manual and natural-language controls. `CommWorldView.tsx` coordinates the waveform, scene and live receiver.
 
 ## Reproduce
 
@@ -91,3 +93,58 @@ The generated training set contains 20,000 requests. Validation and test each ha
 The selected weight-only int8 export reached 97.88% validation target accuracy compared with 96.36% for dynamic int8. Test target accuracy was 98.34% on 1,622 clauses, numeric field selection 100%, multi-target accuracy 95.14% and raw rejection recall 73.79%. The validator is essential. The real browser initially passed 25/26 supported requests and rejected 12/12 invalid or unsupported ones. Correcting overlapping preset matches brought the unchanged regression set to 26/26 supported, including 13 multi-instruction cases. These are small-sample results.
 
 The published ONNX graph, tokenizer and labels total 38,350,031 bytes. The separately bundled WASM file is 28,747,738 bytes uncompressed. Detailed results and the Apache 2.0 model license are on the model repository. For a new release, review the allowlisted files and license, test private exports locally, verify public files byte-for-byte without credentials and update `release.ts` to the verified commit.
+
+## Circuit AI v1
+
+### Offline baseline
+
+Run `node tools/openee-ai/train-graphs.mjs` from the repository root with the existing web dependencies installed. Seed 41 generates 50,000 unique synthetic prompts in the ignored file `tools/openee-ai/artifacts/graph-examples.jsonl`. Every plan is checked against catalogue pins, ground and SPICE netlist compilation. The trainer fits one integer perceptron per component and net row on 45,000 prompts. It checks 5,000 held-out prompts before writing `graph-weights.json`. All 5,000 passed the row checks on the local run. The splits share grammar, topology and normalized phrases. This score measures synthetic consistency and provides no estimate for unrestricted English. Only the representative browser cases run ngspice.
+
+The baseline perceptrons handle half-wave, bridge and divider graphs if the primary encoder cannot initialize. The panel indicates basic offline mode. Low confidence, rejected requests or invalid model outputs never trigger a fallback retry.
+
+### Training and browser release
+
+The private Kaggle run `dagmyibabe/openee-circuit-bert` fine-tuned the entire [Google BERT miniature encoder](https://huggingface.co/google/bert_uncased_L-2_H-128_A-2/tree/30b0a37ccaaa32f332884b96992754e246e48c5f) on a Tesla T4. This two-layer encoder was selected for a compact local download. It predicts 26 mutually exclusive intents and 16 independent component and net rows. The 18 allowed row combinations cover half-wave and bridge rectifiers, target voltage dividers, RL high-pass and low-pass filters and an LED indicator. A scope is optional on all six. The rectifiers and divider also support a shunt capacitor. This is constrained graph prediction. It cannot invent arbitrary topologies.
+
+`circuit_data.py` uses seed 7539, existing topic phrases, additional wording, typos, negations and invalid combinations. Training uses 50,000 distinct normalized prompts including 26,879 graph prompts. Validation and test have 2,500 each. Prefix frames are held out and normalized prompts are deduplicated across splits. Vocabulary, circuit types and connection sets overlap. Numeric quantities are masked during training. Some prompts describe an intent with invalid units. The browser parser checks values separately. These are synthetic language examples, separate from the baseline graph corpus.
+
+`submit_circuit.py` assembles the generator, `circuit_encoder.py` and `train_circuit_encoder.py` into a private script. It uploads no user circuits or recordings. The model combines the first token and a masked mean. The loss combines cross-entropy for the intent with three times binary cross-entropy on row presence. Epoch 2 of 5 had the best joint validation score (99.44%). The original and weight-only int8 ONNX models each matched intent and all rows on 2,478 of 2,500 held-out prompts (99.12%). Both recovered the exact connection set for all 1,150 graph examples. The 22 errors involved AM, FM, radio and basic divider prompts. These numbers measure raw predictions on this generator. They do not measure arbitrary English, numerical design accuracy or ngspice success.
+
+`public/assets/circuit-ai-v1/` contains the 4,617,366-byte ONNX file, tokenizer, configuration, schema, Apache 2.0 license, provenance and training and evaluation reports. The four inference files total 5,330,593 bytes plus the shared WASM runtime. In the recorded 100-call CPU benchmark, the compressed graph took 3.155 ms per call versus 0.546 ms for floating point. Compression trades CPU time for a smaller download. Browser timings vary. A new release needs a new directory name to avoid serving stale cached weights.
+
+`CommandPanel.tsx`, `commands.ts`, `classifier.worker.ts` and `inference.ts` share on-demand loading, cancellation, progress, confidence and runtime checks across the two workers. Circuit commands use CPU WASM with a maximum of 48 tokens. Model output must match the parsed family at confidence ≥0.6. Generated nets must match the complete validated pin list. Edits check that the canvas and selection still match before applying. Quantities are supplied by the parser alone.
+
+From `tools/openee-ai`, the first two commands below are only needed to start and check a new GPU job. Download an existing checkpoint with the third command. The export uses the CPU environment above with PyTorch 2.16.0+cpu, Transformers 4.53.3, ONNX 1.18.0 and ONNX Runtime 1.22.1. The existing Transformers installation supplies safetensors. `quantize.py` is shared by the simulation and circuit exporters. No additional browser dependency is needed.
+
+```sh
+python submit_circuit.py
+kaggle kernels status dagmyibabe/openee-circuit-bert
+kaggle kernels output dagmyibabe/openee-circuit-bert -p artifacts/circuit-job -o
+OMP_NUM_THREADS=3 .venv/bin/python export_circuit.py artifacts/circuit-job/circuit-encoder artifacts/circuit-eval
+python -m unittest test_circuit_data test_dataset
+```
+
+`test_circuit_data.py` checks the shipped schema and file size, split boundaries and row combinations. Chromium tests run all 18 connection sets and the 16 earlier categories through WASM and netlist compilation. Six representative designs run through ngspice. The training corpus has no per-example solver guarantee.
+
+### Circuit commands
+
+Try these commands in Circuit Simulation.
+
+- Draw a half-wave rectifier with a smoothing capacitor.
+- Build a full-wave bridge rectifier using four diodes.
+- Design a voltage divider that converts 12 V to 5 V.
+- Draw a bridge rectifier with 12 V and 60 Hz and 2 kΩ load and 220 µF capacitor and a scope.
+- Replace R1 with a 10 kΩ resistor.
+- Add an oscilloscope across the load.
+- Add a capacitor to reduce ripple.
+- I need an RL high-pass filter with a 10 mH inductor and a 1 kΩ resistor.
+- Build a 5 V LED circuit with a 330 ohm resistor.
+- Design an RC low-pass filter with a cutoff of 1 kHz and a 2 kΩ resistor.
+- Change C1 to 220 nF.
+- Put a scope across R2.
+
+For an RC cutoff request, C = 1 / (2π R f) with a default resistance of 1 kΩ. The RL filters default to 10 mH, 1 kΩ and a 10 V peak, 1 kHz source. Output is taken across R for low-pass and L for high-pass. The red LED defaults to 5 V and 330 Ω. Component values are simulator inputs. No real-world power or thermal ratings are inferred.
+
+The default rectifier uses 10 V peak at 50 Hz and a 1 kΩ load. The default smoothing capacitor is 100 µF. The divider assumes negligible external load and computes the upper resistance as R_lower × (Vin / Vout − 1). The lower arm defaults to 1 kΩ. A 12 V to 5 V request therefore uses 1.4 kΩ over 1 kΩ. Real loads change this ratio. Select one resistor for parallel additions when several exist. The scope measures channel 1 relative to the other end of the selected resistor. Edits use the same undo history and solver as manual edits.
+
+Under `apps/web/src/ai`, `circuit-plan.ts` defines the grammar, numerical limits and row checks. `draw.ts` routes requests, `drawing-model.worker.ts` computes predictions and `schematic.ts` calls the layout in `circuit-graph.ts`. That file also builds edits on a copy. `lab-session.ts` and `circuit-bridge.ts` pass edit requests to `circuit/CircuitSandbox.tsx` for validation, undo and simulation. The web tests `drawing.test.mjs` and `drawing.browser.test.mjs` check circuit topology, invalid input, edit isolation and representative ngspice voltages.

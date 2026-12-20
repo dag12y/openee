@@ -5,7 +5,7 @@ import { insertDrawing } from './circuit-bridge';
 import { parseDrawing, drawingExamples } from './draw';
 import { modelRoot } from './release';
 
-const initialStatus = 'Local model · ~67 MB on first use';
+const initialStatus = 'Local AI · 5 MB circuit or 38 MB simulation + shared runtime';
 const button = 'cursor-pointer rounded-md border border-[var(--border)] bg-[var(--raised)] px-2 py-1.5 text-left hover:border-[var(--action)] disabled:opacity-50';
 
 export function CommandPanel({ target, onChange, coverage, lab }: {
@@ -69,7 +69,8 @@ export function CommandPanel({ target, onChange, coverage, lab }: {
       const context = target.circuitContext?.();
       const drawing = parseDrawing(command, context);
       const request = drawing ? {
-        inputs: [drawing.topic],
+        inputs: [drawing.input],
+        circuitTopic: drawing.topic,
         apply(predictions: Prediction[]) {
           if (context !== target.circuitContext?.()) throw new Error('The transmitter changed. Please try again.');
           if (predictions.length !== 1 || !predictions[0]) throw new Error('Invalid circuit prediction.');
@@ -77,12 +78,13 @@ export function CommandPanel({ target, onChange, coverage, lab }: {
         },
       } : target.prepare(command);
       if (!request.inputs.length) return record(command, request.apply([]));
-      if (!window.Worker || (!drawing && !window.WebAssembly)) throw new Error('Browser inference is unavailable. Use manual controls.');
+      const circuit = request.circuitTopic !== undefined;
+      if (!window.Worker || (!circuit && !window.WebAssembly)) throw new Error('Browser inference is unavailable. Use manual controls.');
       starting = true;
       setBusy(true);
       setStatus('Starting local inference…');
-      const active = drawing ? drawingWorker : worker;
-      const client = active.current ??= drawing
+      const active = circuit ? drawingWorker : worker;
+      const client = active.current ??= circuit
         ? new Worker(new URL('./drawing-model.worker.ts', import.meta.url), { type: 'module' })
         : new Worker(new URL('./classifier.worker.ts', import.meta.url), { type: 'module' });
       const fail = (message: string) => {
@@ -99,14 +101,15 @@ export function CommandPanel({ target, onChange, coverage, lab }: {
           return fail(data.error === 'Failed to fetch' ? 'Download failed. Check your connection and retry.' :
             data.error || 'Invalid model response.');
         }
-        setStatus(drawing ? 'Circuit model · local' : `Ready · ${data.backend} · ${Math.round(data.elapsed)} ms`);
+        setStatus(circuit ? data.backend : `Ready · ${data.backend} · ${Math.round(data.elapsed)} ms`);
         try {
           record(command, request.apply(data.predictions));
         } catch (error) {
           record(command, error, true);
         }
       };
-      client.postMessage(drawing ? drawing.topic : { root: modelRoot, inputs: request.inputs });
+      client.postMessage(circuit ? { topic: request.circuitTopic, command: request.inputs[0] }
+          : { root: modelRoot, inputs: request.inputs });
     } catch (error) {
       if (starting) cancel();
       record(command, error, true);

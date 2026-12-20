@@ -1,7 +1,9 @@
+import type { Edit } from './circuit-plan';
 import type { Drawing } from './draw';
 
 interface Editor {
   insert(drawing: Drawing): string;
+  edit(edit: Edit): string;
   undoDrawing(): boolean;
 }
 
@@ -38,4 +40,13 @@ export function insertDrawing(drawing: Drawing) {
 
 export function undoDrawing() {
   return editor?.undoDrawing() ?? false;
+}
+
+export function prepareEdit(edit: Edit) {
+  if (!editor) throw new Error('Open Circuit Simulation and select a load first.');
+  const before = editor;
+  return () => {
+    if (editor !== before) throw new Error('The circuit or selection changed. Please try again.');
+    return before.edit(edit);
+  };
 }

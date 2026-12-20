@@ -1,5 +1,6 @@
 import { drawingExamples } from './draw';
-import { undoDrawing } from './circuit-bridge';
+import { parseEdit } from './circuit-plan';
+import { prepareEdit, undoDrawing } from './circuit-bridge';
 import vocabulary from '../../../../tools/openee-ai/vocabulary.json';
 import { clarify, modelInput, splitCommand, type CommandTarget, type Prediction } from './commands';
 import { controls, sameControls, commit, type Control } from './lab-controls';
@@ -107,6 +108,19 @@ export class LabSession implements CommandTarget {
   }
 
   prepare(command: string) {
+    const edit = this.slug === 'circuit-sandbox' && parseEdit(command);
+    if (edit) {
+      const commitEdit = prepareEdit(edit);
+      return {
+        inputs: [command], circuitTopic: 'edit',
+        apply(predictions: Prediction[]) {
+          const p = predictions[0];
+          if (predictions.length !== 1 || p?.label !== edit.kind || !Number.isFinite(p.confidence)
+              || p.confidence < .6 || p.confidence > 1) return clarify();
+          return commitEdit();
+        },
+      };
+    }
     const clauses = splitCommand(command);
     if (clauses.length === 1 && vocabulary.undo.split('|').includes(clauses[0]!)) {
       return { inputs: [], apply: () => this.undo() };
