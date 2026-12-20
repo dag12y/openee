@@ -9,7 +9,7 @@
     "preview": "vite preview --host 0.0.0.0 --port 3000",
     "lint": "tsc --noEmit",
     "test": "npm run build && node --test tests/browser.test.mjs tests/controller.test.mjs tests/drawing.test.mjs tests/radio.test.mjs tests/radio.browser.test.mjs",
-    "test:ai": "npm run build && node --test tests/commworld.browser.test.mjs tests/labs-ai.browser.test.mjs tests/drawing.browser.test.mjs"
+    "test:ai": "npm run build && node --test tests/commworld.browser.test.mjs tests/labs-ai.browser.test.mjs tests/drawing.browser.test.mjs tests/sandbox-qwen.browser.test.mjs"
   },
   "dependencies": {
     "@huggingface/tokenizers": "0.2.0",
