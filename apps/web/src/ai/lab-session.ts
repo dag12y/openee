@@ -87,7 +87,10 @@ export class LabSession implements CommandTarget {
 
   suggestions() {
     const active = this.read();
-    if (!active.length && this.slug === 'circuit-sandbox') return drawingExamples;
+    if (!active.length && this.slug === 'circuit-sandbox') return [
+      ...drawingExamples, 'Replace the voltmeter with an oscilloscope',
+      'Add a 100 µF capacitor across R1', 'Put a 330 ohm resistor in series with R1',
+    ];
     return active.filter(c => active.filter(x => x.name === c.name).length === 1)
       .sort((a, b) => Number(b.name.endsWith('amplitude')) - Number(a.name.endsWith('amplitude')))
       .slice(0, 3).map(c => {
@@ -111,6 +114,8 @@ export class LabSession implements CommandTarget {
     const edit = this.slug === 'circuit-sandbox' && parseEdit(command);
     if (edit) {
       const commitEdit = prepareEdit(edit);
+      // These explicit operations have no classifier labels. The editor resolves and validates both pins.
+      if ('target' in edit) return { inputs: [], circuitTopic: 'edit', apply: commitEdit };
       return {
         inputs: [command], circuitTopic: 'edit',
         apply(predictions: Prediction[]) {
@@ -126,6 +131,8 @@ export class LabSession implements CommandTarget {
       return { inputs: [], apply: () => this.undo() };
     }
     const before = this.read();
+    if (this.slug === 'circuit-sandbox' && (!before.length || /^(?:please )?(?:replace|remove|swap|connect|attach|delete)\b/i.test(command.trim())))
+      throw new Error('I couldn’t match that circuit edit. Try “Replace VM1 with a scope”, “Add a voltmeter across R1” or “Remove C1”.');
     if (!before.length) throw new Error('Select a tab or a component with editable sliders first.');
     if (!this.current || !sameControls(this.current.controls, before)) {
       this.history = [];

@@ -1,4 +1,4 @@
-import { editCircuit } from "../ai/circuit-graph";
+import { editCircuit, resolveTarget } from "../ai/circuit-graph";
 import { attachEditor } from "../ai/circuit-bridge";
 import { schematic } from "../ai/schematic";
 import { analogPresets, type Drawing } from "../ai/draw";
@@ -1058,7 +1058,9 @@ export function CircuitSandbox({ initialLaunch }: { initialLaunch?: CircuitLaunc
     insert: insertDrawing,
     edit(edit) {
       if (paramBatchTimerRef.current !== null || moveStartRef.current) throw new Error("Finish the current edit first.");
-      const next = editCircuit({version:1, name:circuitName, components, wires}, edit, selectedCompIdsRef.current);
+      const document: CircuitDocument = {version:1, name:circuitName, components, wires};
+      const old = 'target' in edit ? resolveTarget(document, edit.target, selectedCompIdsRef.current) : undefined;
+      const next = editCircuit(document, edit, selectedCompIdsRef.current);
       const validated = validateCircuitPayload(next);
       if (!validated.ok || next.components.length > 250 || next.wires.length > 500 ||
           !compileCircuitToSpice(next.components, next.wires).canSimulate) {
@@ -1071,6 +1073,17 @@ export function CircuitSandbox({ initialLaunch }: { initialLaunch?: CircuitLaunc
       setWires(next.wires);
       setEditingCompId(null);
       pushCircuitToWorker(next.components, next.wires, 0, false);
+      if ('target' in edit) {
+        const label = old?.params.label ?? 'component';
+        if (edit.kind === 'remove') {
+          setSelectedCompIds(ids => ids.filter(id => id !== old?.id));
+          setSelectedWireIds(ids => ids.filter(id => next.wires.some(w => w.id === id)));
+          setDetailsCompId(null);
+          return `Removed ${label}.`;
+        }
+        const name = COMPONENT_DEFS[edit.part.type].shortName;
+        return edit.kind === 'swap' ? `Replaced ${label} with ${name}.` : `Added ${name} (${next.components.at(-1)?.params.label}) in ${edit.kind} with ${label}.`;
+      }
       if (edit.kind === "replace") {
         const unit = edit.label.startsWith("R") ? "Ω" : edit.label.startsWith("C") ? "F" : "H";
         return `Set ${edit.label} to ${edit.value} ${unit}.`;

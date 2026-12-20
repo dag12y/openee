@@ -1,4 +1,4 @@
-import { createComponent } from '../circuit/catalog';
+import { COMPONENT_DEFS, createComponent } from '../circuit/catalog';
 import type { CircuitDocument, ComponentType, WireEndpoint } from '../circuit/types';
 import { type CircuitPlan, type Edit, editPart, validatePlan } from './circuit-plan';
 
@@ -13,6 +13,7 @@ const pins: Partial<Record<ComponentType, string[]>> = {
   dc_source: ['pos', 'neg'],
   oscilloscope: ['ch1', 'gnd'],
   voltmeter: ['pos', 'neg'],
+  freq_meter: ['pos', 'neg'],
 };
 
 export function layout(plan: CircuitPlan): CircuitDocument {
@@ -61,6 +62,15 @@ export function layout(plan: CircuitPlan): CircuitDocument {
   return doc;
 }
 
+export function resolveTarget({ components }: CircuitDocument, target: Extract<Edit, { target: unknown }>['target'], selected: string[]) {
+  let matches = components.filter(c => 'label' in target
+    ? c.params.label?.toUpperCase() === target.label : c.type === target.type);
+  if (!matches.length) throw new Error('No matching component. Check its label on the canvas.');
+  if (matches.length > 1 && 'type' in target) matches = matches.filter(c => selected.includes(c.id));
+  if (matches.length !== 1) throw new Error('Select one matching component or give its label.');
+  return matches[0]!;
+}
+
 export function editCircuit(input: CircuitDocument, edit: Edit, selected: string[]) {
   const doc = structuredClone(input);
   const { components, wires } = doc;
@@ -71,6 +81,75 @@ export function editCircuit(input: CircuitDocument, edit: Edit, selected: string
     if (matches.length !== 1 || matches[0]!.type !== part.type)
       throw new Error('Check the component label and type.');
     matches[0]!.params[part.key] = edit.value;
+    return doc;
+  }
+  if ('target' in edit) {
+    const original = resolveTarget(doc, edit.target, selected);
+    const terminals = pins[original.type];
+    if (terminals?.length !== 2) throw new Error('Choose a component with two supported measurement terminals.');
+    const endpoints = [...new Set(wires.flatMap(w => [w.from, w.to]).filter(e => e.componentId === original.id))];
+    if (endpoints.some(e => !terminals.includes(e.pinId)))
+      throw new Error('Disconnect the second scope channel before changing instruments.');
+    if (edit.kind === 'remove') {
+      // A pin can be the junction for other wires. Keep each net intact separately.
+      doc.wires = wires.filter(w => w.from.componentId !== original.id && w.to.componentId !== original.id);
+      for (const pin of terminals) {
+        const neighbors = new Map<string, { endpoint: WireEndpoint; wireId: string }>();
+        for (const w of wires) {
+          const [here, other] = w.from.componentId === original.id ? [w.from, w.to] : [w.to, w.from];
+          if (here.componentId === original.id && here.pinId === pin && other.componentId !== original.id)
+            neighbors.set(other.componentId + ':' + other.pinId, { endpoint: other, wireId: w.id });
+        }
+        const [from, ...rest] = neighbors.values();
+        if (from) for (const to of rest) doc.wires.push({ id: to.wireId, from: { ...from.endpoint }, to: to.endpoint });
+      }
+      doc.components = components.filter(c => c !== original);
+      return doc;
+    }
+    const { part } = edit;
+    if (edit.kind === 'swap' && original.type === part.type && !('value' in part))
+      throw new Error('That instrument is already connected.');
+    if (part.type === 'oscilloscope' && components.some(c => c.type === 'oscilloscope'))
+      throw new Error('This canvas already has a scope.');
+    if (terminals.some(pin => !endpoints.some(e => e.pinId === pin)))
+      throw new Error('Connect both terminals first.');
+    const next = createComponent(part.type, original.x, original.y, components);
+    if ('value' in part) {
+      const field = editPart(next.params.label!, part.value);
+      next.params[field.key] = part.value;
+      next.rotation = 90;
+    }
+    const newPins = pins[next.type]!;
+    if (edit.kind === 'swap') {
+      if (!['voltmeter','oscilloscope','freq_meter','resistor','inductor','capacitor'].includes(original.type))
+        throw new Error('Choose a voltage instrument or a passive component to replace.');
+      for (const endpoint of endpoints) endpoint.pinId = newPins[terminals.indexOf(endpoint.pinId)]!;
+      if (original.type === part.type && 'value' in part && original.params.label)
+        next.params.label = original.params.label;
+      original.type = next.type;
+      original.params = next.params;
+    } else if (edit.kind === 'series') {
+      if (!('value' in part) || COMPONENT_DEFS[original.type].category === 'instruments')
+        throw new Error('Insert a resistor, capacitor or inductor in series with a circuit element.');
+      // Move the entire junction to the new terminal so no old wire bypasses the part.
+      for (const endpoint of endpoints) {
+        if (endpoint.pinId !== terminals[0]) continue;
+        endpoint.componentId = next.id;
+        endpoint.pinId = newPins[0]!;
+      }
+      next.y = Math.min(...components.map(c => c.y)) - 140;
+      next.rotation = 0;
+      components.push(next);
+      wires.push({ id: next.id + 'series', from: { componentId: next.id, pinId: newPins[1]! },
+        to: { componentId: original.id, pinId: terminals[0]! } });
+    } else {
+      next.x = Math.max(...components.map(c => c.x)) + 160;
+      components.push(next);
+      terminals.forEach((pinId, i) => wires.push({
+        id: next.id + pinId, from: { componentId: original.id, pinId },
+        to: { componentId: next.id, pinId: newPins[i]! }, bendOffset: i ? 80 : -80,
+      }));
+    }
     return doc;
   }
   const loads = edit.label

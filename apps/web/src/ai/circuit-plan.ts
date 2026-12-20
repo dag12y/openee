@@ -207,7 +207,33 @@ const parts = {
   },
   l: { type: 'inductor', key: 'inductance', min: 1e-5, max: 50, units: { uh: 1e-6, mh: 0.001, h: 1 } },
 } as const;
+const instruments = {
+  voltmeter: 'voltmeter', 'voltage meter': 'voltmeter', scope: 'oscilloscope',
+  oscilloscope: 'oscilloscope', 'frequency meter': 'freq_meter', 'frequency counter': 'freq_meter',
+} as const;
+type Instrument = typeof instruments[keyof typeof instruments];
+type Target = { label: string } | { type: Instrument | 'resistor' | 'capacitor' | 'inductor' };
+type Part = { type: Instrument } | { type: 'resistor' | 'capacitor' | 'inductor'; value: number };
+
+function targetOf(text: string): Target | undefined {
+  if (Object.hasOwn(instruments, text)) return { type: instruments[text as keyof typeof instruments] };
+  if (text === 'load' || text === 'load resistor') return { type: 'resistor' };
+  if (text === 'resistor' || text === 'capacitor' || text === 'inductor') return { type: text };
+  if (/^[a-z]+\d+(?:_\d+)?$/.test(text)) return { label: text.toUpperCase() };
+}
+
+function partOf(text: string): Part | undefined {
+  if (Object.hasOwn(instruments, text)) return { type: instruments[text as keyof typeof instruments] };
+  const match = /^(\d*\.?\d+) ?([a-zω]+) (resistor|capacitor|inductor)$/.exec(text);
+  if (!match) return;
+  const type = match[3] as 'resistor' | 'capacitor' | 'inductor';
+  const label = type === 'resistor' ? 'r1' : type === 'capacitor' ? 'c1' : 'l1';
+  return { type, value: editValue(label, match[1]!, match[2]!, type) };
+}
+
 export type Edit =
+  | { kind: 'remove'; target: Target }
+  | { kind: 'swap' | 'parallel' | 'series'; target: Target; part: Part }
   | { kind: 'replace'; label: string; value: number }
   | { kind: 'smooth'; label?: string; capacitance: number }
   | { kind: 'scope'; label?: string };
@@ -240,7 +266,9 @@ export function parseEdit(input: string): Edit | undefined {
     .replace(/^(?:please|can you|could you|would you|kindly|pls|will you|help me) /, '')
     .replace(/ (?:please|thanks|for me)$/, '')
     .replace(/[µμ]/g, 'u')
-    .replace(/k ohm/, 'kohm');
+    .replace(/k ohm/, 'kohm')
+    .replace(/^(?:now |then )/, '')
+    .replace(/^(?:please |can you |could you )/, '');
   const scope =
     /^(?:add|connect|put|attach) (?:an? )?(?:oscilloscope|scope) across (?:the )?(load|r\d+(?:_\d+)?)$/.exec(text);
   if (scope) return { kind: 'scope', ...(scope[1] === 'load' ? {} : { label: scope[1]!.toUpperCase() }) };
@@ -266,4 +294,21 @@ export function parseEdit(input: string): Edit | undefined {
       label: replace[1]!.toUpperCase(),
       value: editValue(replace[1]!, replace[2]!, replace[3]!, replace[4]),
     };
+
+  // Resolve physical targets against the active document, never a model-generated id.
+  const remove = /^(?:remove|delete|take out) (?:the |my )?(.+)$/.exec(text);
+  if (remove) {
+    const target = targetOf(remove[1]!);
+    if (target) return { kind: 'remove', target };
+  }
+  const swap = /^(?:replace|swap|change|switch|convert) (?:the |my )?(.+?) (?:by|with|for|to|into) (?:an? |the )?(.+)$/.exec(text);
+  const instead = /^(?:use|put) (?:an? |the )?(.+?) (?:instead of|in place of) (?:the |my )?(.+)$/.exec(text);
+  const parallel = /^(?:add|put|connect|attach|place) (?:an? )?(.+?) (?:across|in parallel with) (?:the |my )?(.+)$/.exec(text);
+  const series = /^(?:add|put|connect|insert|place) (?:an? )?(.+?) in series with (?:the |my )?(.+)$/.exec(text);
+  const reverse = instead ?? parallel ?? series;
+  if (swap || reverse) {
+    const target = targetOf((swap ? swap[1] : reverse![2])!);
+    const part = partOf((swap ? swap[2] : reverse![1])!);
+    if (target && part) return { kind: series ? 'series' : parallel ? 'parallel' : 'swap', target, part };
+  }
 }

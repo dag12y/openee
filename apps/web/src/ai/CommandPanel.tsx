@@ -91,7 +91,10 @@ export function CommandPanel({ target, onChange, coverage, lab, sandbox }: {
           return insertDrawing(drawing.validate(predictions[0]));
         },
       } : target.prepare(command);
-      if (!request.inputs.length) return record(command, request.apply([]));
+      if (!request.inputs.length) {
+        if (request.circuitTopic === 'edit') setStatus('Circuit editor · local');
+        return record(command, request.apply([]));
+      }
       const circuit = request.circuitTopic !== undefined;
       if (!window.Worker || (!circuit && !window.WebAssembly)) throw new Error('Browser inference is unavailable. Use manual controls.');
       starting = true;
