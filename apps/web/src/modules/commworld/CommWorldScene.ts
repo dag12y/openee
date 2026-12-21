@@ -17,7 +17,6 @@ import {
   PropagationSample,
   sampleCarPose, patternGain,
   terrainHeightAt,
-  WORLD_HALF_SIZE,
 } from './terrain';
 import {
   AnimatedActorRefs,
@@ -36,6 +35,7 @@ export interface SceneCallbacks {
   onProbeLocation: (x: number, z: number, sample: PropagationSample) => void;
   onCarPoseUpdate: (x: number, z: number, vx: number, vz: number) => void;
   onCameraPoseUpdate: (x: number, z: number, targetX: number, targetZ: number) => void;
+  onReceiverProjection?: (x: number, y: number, view: DOMRectReadOnly | null) => void;
   onWebGLFailed: (reason: string) => void;
 }
 
@@ -95,7 +95,7 @@ export function mountCommWorldScene(
 
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 0.95;
   renderer.setPixelRatio(
     isSoftwareGl
       ? 1
@@ -117,14 +117,16 @@ export function mountCommWorldScene(
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = envTex;
+  // The studio reflection map is a fill light outdoors. Keep sunlit faces distinct.
+  scene.environmentIntensity = 0.24;
   pmrem.dispose();
 
   // Warm Key Sun + Cool Sky/Ground Fill + Subtle Rim
-  const hemiLight = new THREE.HemisphereLight('#d8ecff', '#5f7349', 0.85);
+  const hemiLight = new THREE.HemisphereLight('#d8ecff', '#98a683', 1.05);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight('#fff2d6', 1.85);
-  sunLight.position.set(55, 78, 42);
+  const sunLight = new THREE.DirectionalLight('#fff1d5', 2.25);
+  sunLight.position.set(-64, 72, 38);
   sunLight.castShadow = renderer.shadowMap.enabled;
   sunLight.shadow.mapSize.set(1024, 1024);
   const d = 62;
@@ -148,7 +150,9 @@ export function mountCommWorldScene(
     0.25,
     460
   );
-  camera.position.set(42, 42, 62);
+  const overviewPosition = new THREE.Vector3(30, 38, 72);
+  const overviewTarget = new THREE.Vector3(-1, 6, -2);
+  camera.position.copy(overviewPosition);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = !isSoftwareGl;
@@ -156,7 +160,7 @@ export function mountCommWorldScene(
   controls.maxPolarAngle = Math.PI * 0.48;
   controls.minDistance = 4;
   controls.maxDistance = 140;
-  controls.target.set(-2, 4, -4);
+  controls.target.copy(overviewTarget);
 
   const textures: ProceduralTextureSet = createProceduralTextures(
     isSoftwareGl ? 1 : renderer.capabilities.getMaxAnisotropy()
@@ -177,7 +181,7 @@ export function mountCommWorldScene(
     uniforms: {
       topColor: { value: new THREE.Color('#4a8fd4') },
       horizonColor: { value: new THREE.Color('#d8eaf6') },
-      sunDir: { value: new THREE.Vector3(55, 78, 42).normalize() },
+      sunDir: { value: sunLight.position.clone().normalize() },
     },
     vertexShader: `
       varying vec3 vWorldPos;
@@ -193,13 +197,14 @@ export function mountCommWorldScene(
       uniform vec3 sunDir;
       varying vec3 vWorldPos;
       void main() {
-        vec3 dir = normalize(vWorldPos);
+        vec3 dir = normalize(vWorldPos - cameraPosition);
         float h = pow(clamp(dir.y, 0.0, 1.0), 0.58);
         vec3 col = mix(horizonColor, topColor, h);
         float sunDot = max(dot(dir, sunDir), 0.0);
         col += vec3(1.0, 0.94, 0.78) * pow(sunDot, 18.0) * 0.32;
         col += vec3(1.0, 0.98, 0.9) * smoothstep(0.996, 0.9992, sunDot) * 0.85;
         gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -341,30 +346,20 @@ export function mountCommWorldScene(
   }
   scene.add(waveGroup);
 
-  // ===== Signal Coverage Heatmap Overlay (conforms to terrainHeightAt!) =====
-  const heatSize = WORLD_HALF_SIZE * 2;
-  const heatSegs = 64;
-  const heatGeo = new THREE.PlaneGeometry(heatSize, heatSize, heatSegs, heatSegs);
-  heatGeo.rotateX(-Math.PI / 2);
-  const heatPos = heatGeo.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < heatPos.count; i++) {
-    const hx = heatPos.getX(i);
-    const hz = heatPos.getZ(i);
-    heatPos.setY(i, terrainHeightAt(hx, hz) + 0.36);
-  }
-  heatGeo.computeVertexNormals();
+  // Share the exact terrain triangles so coverage follows slopes without
+  // bleeding over sidewalks, the road or the water in the park.
   let heatCanvas = buildCoverageHeatmapCanvas(initialSnap.params, 88);
   const heatTex = new THREE.CanvasTexture(heatCanvas);
   heatTex.colorSpace = THREE.SRGBColorSpace;
   const heatMat = new THREE.MeshBasicMaterial({
     map: heatTex,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.60,
+    toneMapped: false,
     depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -3,
   });
-  const heatMesh = new THREE.Mesh(heatGeo, heatMat);
+  const heatMesh = new THREE.Mesh(town.terrain.geometry, heatMat);
+  heatMesh.position.y = 0.018;
   heatMesh.visible = initialSnap.layers.coverageMap;
   heatMesh.renderOrder = 2;
   scene.add(heatMesh);
@@ -494,8 +489,8 @@ export function mountCommWorldScene(
         };
       default:
         return {
-          pos: new THREE.Vector3(-2, 4, -4),
-          camOffset: new THREE.Vector3(44, 38, 60),
+          pos: overviewTarget,
+          camOffset: overviewPosition.clone().sub(overviewTarget),
         };
     }
   };
@@ -512,8 +507,8 @@ export function mountCommWorldScene(
       _desiredCamPos.set(6, 74, 88);
       camTransitionActive = true;
     } else if (snap.cameraMode === 'orbit') {
-      _desiredTarget.set(-2, 4, -4);
-      _desiredCamPos.set(42, 40, 60);
+      _desiredTarget.copy(overviewTarget);
+      _desiredCamPos.copy(overviewPosition);
       camTransitionActive = true;
     } else if (snap.cameraMode === 'walk') {
       const wx = -2;
@@ -591,7 +586,7 @@ export function mountCommWorldScene(
       scene.fog = new THREE.FogExp2('#0f131a', 0.002);
     } else {
       scene.background = skyColor;
-      scene.fog = new THREE.FogExp2('#d8eaf6', 0.0046);
+      scene.fog = new THREE.FogExp2('#bcd5eb', 0.0038);
     }
 
     // Visibility layers
@@ -647,14 +642,11 @@ export function mountCommWorldScene(
 
     // Fallback: click terrain to probe real propagation SNR at that exact location!
     raycaster.layers.set(0);
-    const terrainObj = scene.getObjectByName('commworld-terrain');
-    if (terrainObj) {
-      const tHits = raycaster.intersectObject(terrainObj, false);
-      if (tHits.length > 0) {
-        const pt = tHits[0]!.point;
-        const prop = evaluatePropagation(pt.x, pt.z, 1.8, currentSnap.params, undefined, currentSnap.world);
-        callbacks.onProbeLocation(pt.x, pt.z, prop);
-      }
+    const tHits = raycaster.intersectObject(town.terrain, false);
+    if (tHits.length > 0) {
+      const pt = tHits[0]!.point;
+      const prop = evaluatePropagation(pt.x, pt.z, 1.8, currentSnap.params, undefined, currentSnap.world);
+      callbacks.onProbeLocation(pt.x, pt.z, prop);
     }
   };
 
@@ -678,12 +670,20 @@ export function mountCommWorldScene(
   };
   renderer.domElement.addEventListener('webglcontextlost', onContextLost);
 
-  const resizeObserver = new ResizeObserver(() => {
-    if (disposed) return;
+  let viewport: DOMRectReadOnly;
+  const canvasSize = new THREE.Vector2();
+  const resizeObserver = new ResizeObserver(([entry]) => {
+    if (disposed || !entry) return;
     const w = container.clientWidth || 800;
     const h = Math.max(1, container.clientHeight || 600);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
+    // The canvas fills the host. CSS padding reserves space for the course
+    // panel inside it, so orbit, focus and pointer picking share one projection.
+    const view = entry.contentRect;
+    viewport = view;
+    canvasSize.set(w, h);
+    const visibleHeight = Math.max(view.height, h * 0.25);
+    camera.zoom = Math.min(1, visibleHeight / h, view.width / (1.22 * h));
+    camera.setViewOffset(w, h, (w - view.width) / 2 - view.x, (h - visibleHeight) / 2 - view.y, w, h);
     renderer.setSize(w, h);
   });
   resizeObserver.observe(container);
@@ -948,6 +948,17 @@ export function mountCommWorldScene(
     }
 
     renderer.render(scene, camera);
+
+    if (viewport && currentSnap.layers.labels && !currentSnap.xrayMode && callbacks.onReceiverProjection) {
+      // Project after rendering so the camera matrices include the latest orbit.
+      getActiveRxAnchorWorld(currentSnap.activeReceiverId, _vB);
+      _vB.project(camera);
+      callbacks.onReceiverProjection(
+        (1 + _vB.x) * canvasSize.x / 2,
+        (1 - _vB.y) * canvasSize.y / 2,
+        Math.abs(_vB.z) <= 1 ? viewport : null
+      );
+    }
 
     // Throttled pose telemetry for minimap & moving-car propagation readout (~8 Hz)
     if (now - lastPoseEmit > 125) {

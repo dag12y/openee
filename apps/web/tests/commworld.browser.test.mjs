@@ -22,7 +22,28 @@ test('CommWorld command panel, scene, controls, audio and manual edits', { timeo
     });
     const url = 'http://127.0.0.1:' + server.httpServer.address().port + '/#/labs/commworld';
     await page.goto(url);
-    // The town opens in Course mode; this test drives the full control dock.
+    // The active receiver stays in the exposed part of the town on either layout.
+    const marker = page.locator('[data-receiver]');
+    const course = page.getByRole('region', {name: 'Course mode'});
+    await page.getByRole('button', {name: 'Behind the hill'}).click();
+    await page.locator('[data-receiver="remote"]').waitFor();
+    const courseBox = await course.boundingBox();
+    const pin = await marker.boundingBox();
+    assert.ok(courseBox && pin && pin.x + pin.width < courseBox.x);
+    await page.setViewportSize({width: 390, height: 840});
+    await page.waitForFunction(() => {
+      const pin = document.querySelector('[data-receiver]').getBoundingClientRect();
+      const course = document.querySelector('section[aria-label="Course mode"]').getBoundingClientRect();
+      return pin.width > 0 && pin.right <= innerWidth && pin.bottom < course.top;
+    });
+    await page.getByRole('button', {name: 'Layers', exact: true}).click();
+    const toggle = page.getByRole('checkbox', {name: 'Active Receiver Label'});
+    await toggle.uncheck();
+    assert.equal(await marker.count(), 0);
+    await toggle.check();
+    await page.getByRole('button', {name: 'Close layers menu'}).click();
+    await page.setViewportSize({width: 1280, height: 900});
+    // The rest of the test drives the full control dock.
     await page.getByRole('button', {name:'All controls'}).click();
     await page.getByRole('button', {name:'Reset CommWorld simulation'}).click();
     await page.evaluate(() => { window.patches = []; });

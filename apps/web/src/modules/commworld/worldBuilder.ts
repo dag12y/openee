@@ -14,6 +14,7 @@ import { CommEquipmentId, STATION_POS, TOWER_APEX_Y, TOWER_POS } from './state';
 import { ProceduralTextureSet, RackTextureKey } from './textures';
 
 export interface AnimatedActorRefs {
+  terrain: THREE.Mesh;
   presenterHead: THREE.Object3D;
   presenterArmR: THREE.Object3D;
   vuBars: THREE.Mesh[];
@@ -76,6 +77,74 @@ function makeContactShadow(textures: ProceduralTextureSet, radiusX: number, radi
   return mesh;
 }
 
+/** Bake soft contact shading into the grass once, including on devices without shadow maps. */
+function shadeMeadow(map: THREE.CanvasTexture, trees: readonly { x: number; z: number; scale: number }[]) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 2048;
+  const ctx = canvas.getContext('2d')!;
+  const tile = canvas.width / map.repeat.x;
+  for (let row = 0; row < map.repeat.y; row++) {
+    for (let col = 0; col < map.repeat.x; col++) {
+      ctx.drawImage(map.image, col * tile, row * tile, tile + 1, tile + 1);
+    }
+  }
+  const scale = canvas.width / (2 * WORLD_HALF_SIZE);
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = 'rgba(12,35,48,0.5)';
+  ctx.shadowColor = 'rgba(8,26,43,0.72)';
+  ctx.shadowBlur = 1.6 * scale;
+  for (const { x, z, halfW, halfD } of BUILDING_OBSTACLES) {
+    ctx.fillRect(x - halfW, z - halfD, halfW * 2 + 0.9, halfD * 2);
+  }
+  for (const {x, z, scale: size} of trees) {
+    ctx.beginPath();
+    ctx.ellipse(x + size, z - size * 0.6, size * 2.4, size * 1.3, -0.54, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  map.image = canvas;
+  map.repeat.set(1, 1);
+  map.needsUpdate = true;
+}
+
+/** One faceted mountain silhouette outside the simulated terrain and probe area. */
+function buildDistantPeaks(): THREE.Mesh {
+  const segments = 256;
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  const stone = new THREE.Color('#56718c');
+  const snow = new THREE.Color('#f2f8ff');
+  const color = new THREE.Color();
+  for (let i = 0; i < segments; i++) {
+    const a = 2 * Math.PI * i / segments;
+    const height = 29 + 8 * Math.sin(9 * a) + 5 * Math.cos(19 * a) + 3 * Math.sin(47 * a);
+    const radius = 191 + 8 * Math.sin(13 * a);
+    const line = 32 + 3 * Math.sin(73 * a);
+    const ridge = a + 0.04 * Math.cos(12 * a);
+    for (const [r, y, angle] of [
+      [radius - 47, -6, a + 0.10],
+      [radius - 27, height * 0.62, ridge + 0.04],
+      [radius - 9, Math.min(line, height - 1), ridge],
+      [radius, height, a],
+    ] as const) {
+      positions.push(r * Math.cos(angle), y, r * Math.sin(angle));
+      color.copy(stone).lerp(snow, THREE.MathUtils.smoothstep(y, line, line + 2));
+      colors.push(color.r, color.g, color.b);
+    }
+    for (let row = 0; row < 3; row++) {
+      const v = i * 4 + row;
+      const next = ((i + 1) % segments) * 4 + row;
+      indices.push(v, next, v + 1, next, next + 1, v + 1);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true }));
+}
+
 /** Build the continuous undulating terrain mesh with elevation + slope-based biome vertex colors and bump relief. */
 export function buildTerrainMesh(textures: ProceduralTextureSet, segments = 112): THREE.Mesh {
   const size = WORLD_HALF_SIZE * 2;
@@ -93,10 +162,10 @@ export function buildTerrainMesh(textures: ProceduralTextureSet, segments = 112)
   const norms = geo.attributes.normal as THREE.BufferAttribute;
   const colors = new Float32Array(pos.count * 3);
   const c = new THREE.Color();
-  const meadow = new THREE.Color('#8bb06a');
-  const hillside = new THREE.Color('#6f9152');
-  const rock = new THREE.Color('#7f786c');
-  const cliff = new THREE.Color('#69635a');
+  const meadow = new THREE.Color('#c4d894');
+  const hillside = new THREE.Color('#83aa89');
+  const rock = new THREE.Color('#928c7e');
+  const cliff = new THREE.Color('#736e63');
   const snow = new THREE.Color('#d3d8df');
 
   for (let i = 0; i < pos.count; i++) {
@@ -121,6 +190,9 @@ export function buildTerrainMesh(textures: ProceduralTextureSet, segments = 112)
     if (slope > 0.14) {
       c.lerp(cliff, Math.min(0.88, (slope - 0.14) / 0.28));
     }
+    // Broad bands of meadow and scrub follow the contours of the valley.
+    const patch = Math.sin(x * 0.23 + z * 0.14) * Math.cos(z * 0.27 + y * 0.21);
+    c.multiplyScalar(0.96 + 0.16 * patch);
     colors[i * 3] = c.r;
     colors[i * 3 + 1] = c.g;
     colors[i * 3 + 2] = c.b;
@@ -176,8 +248,6 @@ export function buildRoadNetwork(textures: ProceduralTextureSet): THREE.Group {
     bumpScale: 0.08,
     color: '#d8dce2',
     roughness: 0.88,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
   });
   const swMesh = new THREE.Mesh(swGeo, swMat);
   swMesh.position.y = 0.07;
@@ -212,30 +282,30 @@ export function buildRoadNetwork(textures: ProceduralTextureSet): THREE.Group {
     bumpScale: 0.09,
     roughness: 0.88,
     metalness: 0.04,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
   });
   const rdMesh = new THREE.Mesh(rdGeo, rdMat);
   rdMesh.position.y = 0.1;
   rdMesh.receiveShadow = true;
   group.add(rdMesh);
 
-  // Continuous center dashes around BOTH straight sides and curved corners via sampleCarPose!
+  // Recover the centerline from the vehicle path, leaving gaps at crossings.
   const dashCount = 62;
-  const dashGeo = new THREE.BoxGeometry(0.16, 0.025, 1.55);
+  const dashGeo = new THREE.BoxGeometry(0.22, 0.025, 1.68);
   const dashMat = new THREE.MeshStandardMaterial({ color: '#f0ca4a', roughness: 0.7 });
   const dashes = new THREE.InstancedMesh(dashGeo, dashMat, dashCount);
   const dummy = new THREE.Object3D();
+  let painted = 0;
   for (let i = 0; i < dashCount; i++) {
     const pose = sampleCarPose(i / dashCount);
-    // Offset back from outer lane (-1.25) to centerline
+    if (Math.abs(pose.x - 4) < 3 || Math.abs(pose.z) < 3) continue;
     const nx = -Math.cos(pose.headingRad);
     const nz = Math.sin(pose.headingRad);
-    dummy.position.set(pose.x + nx * 1.25, 0.115, pose.z + nz * 1.25);
+    dummy.position.set(pose.x - nx * 1.25, 0.15, pose.z - nz * 1.25);
     dummy.rotation.set(0, pose.headingRad, 0);
     dummy.updateMatrix();
-    dashes.setMatrixAt(i, dummy.matrix);
+    dashes.setMatrixAt(painted++, dummy.matrix);
   }
+  dashes.count = painted;
   dashes.instanceMatrix.needsUpdate = true;
   dashes.computeBoundingSphere();
   group.add(dashes);
@@ -245,8 +315,8 @@ export function buildRoadNetwork(textures: ProceduralTextureSet): THREE.Group {
   const addCrosswalk = (cx: number, cz: number, rotY: number) => {
     const cw = new THREE.Group();
     for (let s = -2; s <= 2; s++) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.022, 2.5), stripeMat);
-      bar.position.set(s * 0.9, 0.116, 0);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.022, ROAD_WIDTH - 0.6), stripeMat);
+      bar.position.set(s * 0.9, 0.155, 0);
       cw.add(bar);
     }
     cw.position.set(cx, 0, cz);
@@ -269,10 +339,21 @@ export function buildRoadNetwork(textures: ProceduralTextureSet): THREE.Group {
   const pCross1 = new THREE.Mesh(new THREE.BoxGeometry(22, 0.08, 2.4), parkPathMat);
   pCross1.position.set(4, 0.05, 4);
   pCross1.receiveShadow = true;
-  const pCross2 = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.08, 22), parkPathMat);
-  pCross2.position.set(4, 0.05, 4);
+  const pCross2 = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.08, 39), parkPathMat);
+  pCross2.position.set(4, 0.044, 0);
   pCross2.receiveShadow = true;
   group.add(pCross1, pCross2);
+
+  // Shared forecourt and paths from the shop entrances to the south sidewalk.
+  for (const [x, z, width, depth] of [
+    [-14, 17.6, 22, 2.9], [-19.8, 15.1, 2, 2.2], [-7.8, 16, 2, 0.5],
+    [-19.8, 19.4, 2, 0.9], [-7.8, 19.4, 2, 0.9],
+  ] as const) {
+    const path = new THREE.Mesh(new THREE.BoxGeometry(width, 0.06, depth), parkPathMat);
+    path.position.set(x, 0.04, z);
+    path.receiveShadow = true;
+    group.add(path);
+  }
 
   // Station driveway connecting to loop road
   const drive = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.09, 6.2), rdMat);
@@ -802,12 +883,13 @@ function buildAntennaTower(refs: Pick<AnimatedActorRefs, 'towerBeacon' | 'equipm
       const pA = new THREE.Vector3(x0! * r0, y0, z0! * r0);
       const pB = new THREE.Vector3(x1! * r0, y0, z1! * r0);
       const pC = new THREE.Vector3(x1! * r1, y1, z1! * r1);
-      addBeam(pB, pC, 0.06, tierMat);
-      addBeam(pA, pC, 0.045, tierMat);
+      addBeam(pA, pB, 0.11, tierMat);
+      addBeam(pA, pC, 0.075, tierMat);
+      addBeam(pB, new THREE.Vector3(x0! * r1, y1, z0! * r1), 0.075, tierMat);
     }
   }
 
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.22, 4.4, 8), steelMat);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.24, 4.4, 8), redSteelMat);
   mast.position.y = height + 2.0;
   mast.castShadow = true;
   tower.add(mast);
@@ -1513,7 +1595,22 @@ function buildNatureAndPark(textures: ProceduralTextureSet): { group: THREE.Grou
   );
   rim.rotation.x = Math.PI / 2;
   rim.position.y = 0.05;
-  pond.add(water, rim);
+  // Two stone bowls and a central jet, with concentric ripples in the pool.
+  const spray = new THREE.MeshBasicMaterial({color: '#b6f3fa', transparent: true, opacity: 0.78});
+  const column = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.38, 1.8, 10), rim.material);
+  column.position.y = 0.9;
+  pond.add(water, rim, column);
+  for (const [y, radius] of [[0.9, 1.15], [1.8, 0.65]] as const) {
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 0.45, 0.35, 12), rim.material);
+    bowl.position.y = y;
+    const ripple = new THREE.Mesh(new THREE.RingGeometry(radius * 2, radius * 2 + 0.07, 36), spray);
+    ripple.rotation.x = -Math.PI / 2;
+    ripple.position.y = 0.06;
+    pond.add(bowl, ripple);
+  }
+  const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.16, 1, 8), spray);
+  jet.position.y = 2.45;
+  pond.add(jet);
   group.add(pond);
 
   // Park benches + 2 seated listeners
@@ -1583,7 +1680,7 @@ function buildNatureAndPark(textures: ProceduralTextureSet): { group: THREE.Grou
   // Split trees into Conifers (mountains/outer woods) and Broadleaf Deciduous trees (town/park)!
   const conifers: { x: number; z: number; scale: number; tint: number }[] = [];
   const broadleaf: { x: number; z: number; scale: number; tint: number }[] = [];
-  for (let i = 0; i < 280; i++) {
+  for (let i = 0; i < 350; i++) {
     const angle = rand() * Math.PI * 2;
     const dist = 12 + Math.pow(rand(), 0.75) * 94;
     const x = Math.cos(angle) * dist;
@@ -1601,14 +1698,30 @@ function buildNatureAndPark(textures: ProceduralTextureSet): { group: THREE.Grou
     else broadleaf.push(entry);
   }
 
+  // Small stands of younger trees break up the uniform spacing on the hills.
+  const matureCount = conifers.length;
+  for (let i = 0; i < matureCount; i++) {
+    const parent = conifers[i]!;
+    if (terrainHeightAt(parent.x, parent.z) < 3) continue;
+    for (let j = 0; j < 4; j++) {
+      const a = rand() * Math.PI * 2;
+      const radius = 2.5 + rand() * 4;
+      const x = parent.x + Math.cos(a) * radius;
+      const z = parent.z + Math.sin(a) * radius;
+      if (isOnRoad(x, z) || isInsideBuilding(x, z, 4) || terrainHeightAt(x, z) > 21) continue;
+      conifers.push({ x, z, scale: 0.48 + rand() * 0.55, tint: rand() });
+    }
+  }
+  shadeMeadow(textures.grassMap, [...conifers, ...broadleaf]);
+
   const trunkMat = new THREE.MeshStandardMaterial({ color: '#6b4f3a', roughness: 0.92 });
   const foliageMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.86 });
 
   // Conifers
   const cTrunkGeo = new THREE.CylinderGeometry(0.18, 0.28, 2.4, 6);
   cTrunkGeo.translate(0, 1.2, 0);
-  const cone1Geo = new THREE.ConeGeometry(1.55, 3.6, 7);
-  cone1Geo.translate(0, 3.6, 0);
+  const cone1Geo = new THREE.ConeGeometry(1.85, 4.2, 7);
+  cone1Geo.translate(0, 3.2, 0);
   const cone2Geo = new THREE.ConeGeometry(1.15, 2.8, 7);
   cone2Geo.translate(0, 5.2, 0);
   const cTrunks = new THREE.InstancedMesh(cTrunkGeo, trunkMat, conifers.length);
@@ -1616,6 +1729,7 @@ function buildNatureAndPark(textures: ProceduralTextureSet): { group: THREE.Grou
   const cCan2 = new THREE.InstancedMesh(cone2Geo, foliageMat, conifers.length);
   cTrunks.castShadow = true;
   cCan1.castShadow = true;
+  cCan2.castShadow = true;
   cCan1.receiveShadow = true;
 
   const c1 = new THREE.Color();
@@ -1629,8 +1743,8 @@ function buildNatureAndPark(textures: ProceduralTextureSet): { group: THREE.Grou
     cTrunks.setMatrixAt(i, dummy.matrix);
     cCan1.setMatrixAt(i, dummy.matrix);
     cCan2.setMatrixAt(i, dummy.matrix);
-    c1.setHSL(0.31 + (t.tint - 0.5) * 0.05, 0.36, 0.27 + t.tint * 0.08);
-    c2.setHSL(0.31 + (t.tint - 0.5) * 0.05, 0.4, 0.32 + t.tint * 0.08);
+    c1.setHSL(0.38 + (t.tint - 0.5) * 0.08, 0.43, 0.19 + t.tint * 0.09, THREE.SRGBColorSpace);
+    c2.setHSL(0.36 + (t.tint - 0.5) * 0.08, 0.45, 0.28 + t.tint * 0.08, THREE.SRGBColorSpace);
     cCan1.setColorAt(i, c1);
     cCan2.setColorAt(i, c2);
   });
@@ -1661,7 +1775,7 @@ function buildNatureAndPark(textures: ProceduralTextureSet): { group: THREE.Grou
     dummy.updateMatrix();
     bTrunks.setMatrixAt(i, dummy.matrix);
     bCrowns.setMatrixAt(i, dummy.matrix);
-    c1.setHSL(0.24 + (t.tint - 0.5) * 0.1, 0.42, 0.34 + t.tint * 0.1);
+    c1.setHSL(0.24 + (t.tint - 0.5) * 0.1, 0.50, 0.32 + t.tint * 0.1, THREE.SRGBColorSpace);
     bCrowns.setColorAt(i, c1);
   });
   [bTrunks, bCrowns].forEach((m) => {
@@ -1706,6 +1820,7 @@ export function buildCommWorldTown(scene: THREE.Scene, textures: ProceduralTextu
   world.name = 'commworld-town';
 
   const refs: AnimatedActorRefs = {
+    terrain: buildTerrainMesh(textures),
     presenterHead: new THREE.Object3D(),
     presenterArmR: new THREE.Object3D(),
     vuBars: [],
@@ -1727,7 +1842,7 @@ export function buildCommWorldTown(scene: THREE.Scene, textures: ProceduralTextu
     parkFlag: new THREE.Mesh(),
   };
 
-  world.add(buildTerrainMesh(textures, 112));
+  world.add(refs.terrain, buildDistantPeaks());
   world.add(buildRoadNetwork(textures));
   world.add(buildBroadcastStation(textures, refs));
   world.add(buildAntennaTower(refs));

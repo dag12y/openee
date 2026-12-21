@@ -115,6 +115,7 @@ const LAYER_OPTIONS: readonly { key: keyof CommLayers; label: string }[] = [
   { key: 'wavefronts', label: 'EM Wavefronts (Conceptual)' },
   { key: 'coverageMap', label: 'Signal Coverage Heatmap' },
   { key: 'obstructionRays', label: 'LOS & Obstruction Rays' },
+  { key: 'labels', label: 'Active Receiver Label' },
   { key: 'multipath', label: 'Multipath Reflections' },
   { key: 'noiseShimmer', label: 'AWGN Noise Field' },
   { key: 'stationCutaway', label: 'Station Interior Cutaway' },
@@ -126,6 +127,7 @@ function fmtFreq(hz: number): string {
 
 export const CommWorldView: React.FC = () => {
   const [task, setTask] = useState<[number, number]>([-1, -1]);
+  const receiverLabelRef = useRef<HTMLDivElement | null>(null);
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<CommWorldController | null>(null);
   const [commands] = useState(() => new CommandSession(() => controllerRef.current?.getCarPosition() ?? {x:0,z:22}));
@@ -206,6 +208,16 @@ export const CommWorldView: React.FC = () => {
           lastCamEmit = now;
           setCamPos({ x, z });
         }
+      },
+      onReceiverProjection: (x, y, view) => {
+        const label = receiverLabelRef.current;
+        if (!label) return;
+        label.hidden = !view || view.height < 50;
+        if (!view || label.hidden) return;
+        const left = Math.max(view.left + 48, Math.min(view.right - 48, x));
+        const top = Math.max(view.top + 20, Math.min(view.bottom - 20, y - 24));
+        label.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0) translate(-50%, -50%)`;
+        label.style.setProperty('--pointer', `${Math.atan2(y - top, x - left)}rad`);
       },
       onWebGLFailed: (reason) => {
         setWebglError(reason);
@@ -472,9 +484,18 @@ export const CommWorldView: React.FC = () => {
       {/* Isolated 3D WebGL canvas host (zero React children or overlays inside) */}
       <div
         ref={canvasMountRef}
-        className="absolute inset-0 w-full h-full select-none"
+        className={`absolute inset-0 w-full h-full select-none [&>canvas]:absolute [&>canvas]:inset-0 ${course
+          ? 'sm:pr-[392px] max-sm:pb-[54dvh] max-sm:pt-[154px]' : ''}`}
         aria-label="CommWorld interactive 3D radio communication town"
       />
+
+      {snap.layers.labels && !snap.xrayMode && !webglError && (
+        <div ref={receiverLabelRef} aria-hidden="true" data-receiver={activeReceiver.id}
+          className="absolute top-0 left-0 pointer-events-none flex items-center gap-1.5 rounded-full bg-slate-950/90 text-white border border-white/80 shadow-md px-2 py-1 text-[10px] font-semibold whitespace-nowrap">
+          <ChevronRight size={14} className="text-cyan-300" style={{ transform: 'rotate(var(--pointer))' }} />
+          {activeReceiver.shortName}
+        </div>
+      )}
 
       {/* WebGL unavailable graceful fallback */}
       {webglError && (
