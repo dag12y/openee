@@ -37,6 +37,9 @@ test(
       const tab = (name) => page.getByRole('tab', { name, exact: true }).click();
       const button = (name) => page.getByRole('button', { name, exact: true }).click();
       await page.goto('http://127.0.0.1:' + server.httpServer.address().port + '/#/labs/commworld');
+      // Leave Course mode and start from the default radio settings.
+      await button('All controls');
+      await button('Reset CommWorld simulation');
       await tab('Stations');
       await button('Listen live');
       await page.waitForFunction(() => window.level > 0);
@@ -54,7 +57,7 @@ test(
       await page.getByLabel(/^Volume/).fill('0.5');
       await page.waitForFunction(() => window.level > 0);
       await tab('Monitor');
-      await page.getByText(/Car · Live/).waitFor();
+      await page.locator('span').filter({ hasText: /Car · Live · Studio link/ }).waitFor();
       await tab('Modulation');
       await button('FM');
       await page

@@ -57,6 +57,7 @@ import { useRadio } from './useRadio';
 import { COMM_EXPERIMENTS, CommExperiment, experimentSnapshot } from './experiments';
 import { CommWorldController, mountCommWorldScene } from './CommWorldScene';
 import { SpectrumCanvas, WaveformCanvas } from './WaveformCanvas';
+import { CoursePanel, openStep } from './CoursePanel';
 import { WorldMinimap } from './WorldMinimap';
 
 type DockTab = 'stations' | 'world' | 'monitor' | 'challenges' | 'explore' | 'tx' | 'mod' | 'rx' | 'experiments' | 'journey';
@@ -137,7 +138,10 @@ export const CommWorldView: React.FC = () => {
   const [dockOpen, setDockOpen] = useState<boolean>(true);
   const [dockTab, setDockTab] = useState<DockTab>('explore');
   const [layersOpen, setLayersOpen] = useState<boolean>(false);
-  const [minimapOpen, setMinimapOpen] = useState<boolean>(true);
+  const [minimapOpen, setMinimapOpen] = useState<boolean>(false);
+  const [course, setCourse] = useState(true);
+  const [courseStep, setCourseStep] = useState(0);
+  const [courseAnswers, setCourseAnswers] = useState<Record<number, number>>({});
   const [webglError, setWebglError] = useState<string | null>(null);
 
   const [carPos, setCarPos] = useState({x:0, z:22, vx:0, vz:0});
@@ -214,6 +218,9 @@ export const CommWorldView: React.FC = () => {
       controllerRef.current = null;
     };
   }, []);
+
+  // Course mode opens on its first step.
+  useEffect(() => { openStep(0); }, []);
 
   // Keyboard shortcut: H toggles bottom dock, Escape closes popovers/inspectors
   useEffect(() => {
@@ -843,6 +850,12 @@ export const CommWorldView: React.FC = () => {
 
       {/* Top-Right Minimap & Layers/Quality Control (aligned with Discover on mobile & desktop) */}
       <div className="absolute top-2.5 sm:top-3 right-3 z-40 flex flex-col items-end gap-1.5 pointer-events-auto">
+        {!course && (
+          <button type="button" onClick={() => { setCourse(true); setMinimapOpen(false); openStep(courseStep); }}
+            className="rounded-md border border-[var(--action)] bg-[var(--action)] px-3 py-1.5 text-[11px] font-semibold text-[var(--on-action)] shadow-sm cursor-pointer">
+            Course mode
+          </button>
+        )}
         <div className="flex items-center gap-1.5">
           <button
             type="button"
@@ -935,8 +948,23 @@ export const CommWorldView: React.FC = () => {
         )}
       </div>
 
+      {course && !webglError && (
+        <CoursePanel
+          snap={snap}
+          scope={scope}
+          settings={settings}
+          index={courseStep}
+          setIndex={setCourseStep}
+          answers={courseAnswers}
+          setAnswer={(step, option) => setCourseAnswers((a) => ({ ...a, [step]: option }))}
+          playing={playingKind === 'recovered'}
+          listen={handlePlayRecovered}
+          onAllControls={() => { setCourse(false); setMinimapOpen(true); }}
+        />
+      )}
+
       {/* Collapsible Bottom Control Dock (no backdrop-filter, no pulsating dots) */}
-      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 w-[min(1120px,calc(100vw-24px))] pointer-events-auto">
+      {!course && <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 w-[min(1120px,calc(100vw-24px))] pointer-events-auto">
         <div className="rounded-md border border-[var(--border)] bg-[var(--panel)] shadow-md overflow-hidden">
           {/* Dock Header Bar */}
           <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-[var(--border)] bg-[var(--raised)] overflow-x-auto">
@@ -1575,7 +1603,7 @@ export const CommWorldView: React.FC = () => {
             </div>
           )}
         </div>
-      </div>
+      </div>}
     </div>
   );
 };

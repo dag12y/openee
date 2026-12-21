@@ -22,6 +22,10 @@ test('CommWorld command panel, scene, controls, audio and manual edits', { timeo
     });
     const url = 'http://127.0.0.1:' + server.httpServer.address().port + '/#/labs/commworld';
     await page.goto(url);
+    // The town opens in Course mode; this test drives the full control dock.
+    await page.getByRole('button', {name:'All controls'}).click();
+    await page.getByRole('button', {name:'Reset CommWorld simulation'}).click();
+    await page.evaluate(() => { window.patches = []; });
     const button = name => page.getByRole('button', {name, exact:true});
     const tab = name => page.getByRole('tab', {name});
     await button('OpenEE AI').click();
@@ -46,12 +50,12 @@ test('CommWorld command panel, scene, controls, audio and manual edits', { timeo
     await send('Show the coverage map', 'Enabled coverage map.');
     await page.getByText('SNR Coverage Map').waitFor();
     await send('Tune the car radio to the transmitter', /Tuned Car radio/);
+    await button('Close commands').click();
     await tab('Receivers').click();
     await button('Play Car Audio').click();
     await tab('TX & Audio').click();
     await page.getByText(/Playing Car demodulated audio/).first().waitFor();
     await tab('Receivers').click();
-    await button('Close commands').click();
     await button('Park').click();
     await page.getByText(/AM · 10.00 kHz · Park/).first().waitFor();
     await page.setViewportSize({width:390, height:800});
